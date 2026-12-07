@@ -3,6 +3,16 @@
 All notable changes to Frame Energy Art. Versions 1.1.0 to 1.2.0 were released
 on 11 and 12 October 2026.
 
+## 1.4.2
+
+### Changed
+
+- The weather forecast (next four days) now sits on a soft, semi-transparent
+  paper-coloured panel, so the small icons and temperatures stay readable
+  over a bright sky.
+- The temperature unit now follows the degree sign ("6°C") instead of
+  standing on its own at the right edge.
+
 ## 1.4.1
 
 ### New

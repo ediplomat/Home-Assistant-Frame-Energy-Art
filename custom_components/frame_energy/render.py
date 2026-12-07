@@ -14,6 +14,8 @@ CLOUD = "#8a8678"
 RIGHT_EDGE = 1900
 # Shipped inside the integration, so HACS users have a picture from the start.
 BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.jpg"
+FORECAST_PANEL = (1486, 684, 1904, 892)
+PANEL_FILL = (243, 232, 205, 120)  # warm paper, semi-transparent
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
 LABEL_DEFAULTS = {
     "vehicle1_name": "Tesla",
@@ -170,10 +172,19 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     draw_weather(d,1567,470,condition,1.25)
     temp=finite(attrs.get("temperature"))
     unit=attrs.get("temperature_unit", "")
-    text(1718,467,"—" if temp is None else f"{temp:.0f}°",88)
+    temp_text="—" if temp is None else f"{temp:.0f}°"
+    text(1718,467,temp_text,88)
+    if temp is not None and unit:
+        # The unit sits right after the degree sign, so "6°" and "C" read as one value.
+        right=d.textbbox((1718,467),temp_text,font=load_font(88),anchor="mm")[2]
+        text(right-2,444,unit.lstrip("°"),36,anchor="lm")
     text(1718,559,WEATHER_NAMES.get(condition,"Weather unavailable"),30,max_width=340)
     text(1718,600,labels["location_name"],24,max_width=340)
-    text(1870,457,unit or "",20)
+    # A soft paper-coloured panel keeps the small forecast readable over a bright sky.
+    panel=Image.new("RGBA",im.size,(0,0,0,0))
+    ImageDraw.Draw(panel).rounded_rectangle(FORECAST_PANEL,radius=18,fill=PANEL_FILL)
+    im.paste(Image.alpha_composite(im.convert("RGBA"),panel).convert("RGB"))
+    d=ImageDraw.Draw(im)
     d.line((1510,665,1880,665),fill="#a79b82",width=2)
     future=[]
     today=now.date()
