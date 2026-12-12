@@ -8,12 +8,21 @@ on 11 and 12 October 2026.
 ### Changed
 
 - The picture looks like a painting again. The forecast panel from 1.4.2 is
-  gone. Instead, all text has a soft warm glow behind it, so it stays
-  readable on a bright sky without a box.
-- Text is a warm umber instead of near-black, and the numbers are smaller.
-  The current temperature is smaller too, with a small unit ("11°C").
-- The lines between columns are lighter.
-- The optional update time sits a little higher, in the clear sky.
+  gone.
+- New font: EB Garamond, a classic book serif. It is lighter than DejaVu
+  Serif and sits better in the painting. Numbers stay clear.
+- All weather now sits in the sky: the current weather and the four-day
+  forecast are under the top row on the right. The landscape below the
+  horizon stays clean.
+- The current weather has no icon any more, only the temperature and a word
+  ("11°C, Rain"). The forecast uses thin outline icons.
+- Text is printed into the painting: a warm umber colour, a soft glow behind
+  it, and the canvas texture shows through the letters.
+- Labels, "Not charging" and the car monograms (T, H) are a lighter tone, so
+  the numbers lead. Both monograms are the same size.
+- The house icon is an outline, like the battery. The lines between columns
+  are gone.
+- The degree sign and unit are one small raised mark ("11°C").
 
 ## 1.4.2
 

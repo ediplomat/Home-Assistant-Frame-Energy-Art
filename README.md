@@ -16,8 +16,9 @@ Why I made it and what I learned: [The story behind the project](docs/STORY.md).
 
 ## The idea
 
-- The painting is the main thing. Numbers sit in the sky, in the colours of
-  the painting and a classic serif font.
+- The painting is the main thing. Everything sits in the sky, in the colours
+  of the painting and a classic book serif (EB Garamond). The landscape below
+  the horizon stays clean.
 - No boxes, panels or clock. A clock on a picture that updates every 15
   minutes would show the wrong time most of the time.
 - Cars are shown as monograms, for example **T** and **H**, not brand logos.
@@ -260,7 +261,7 @@ on more TVs. Thank you!
 ## Licence and assets
 
 Code and documentation: MIT, see [LICENSE](LICENSE).
-The bundled DejaVu Serif font keeps its own notices in
+The bundled EB Garamond font (SIL Open Font License 1.1) keeps its own notices in
 [FONT_LICENSE.txt](FONT_LICENSE.txt). The Tuscan background is a generated
 illustration supplied as a sample; you can use any picture you have the right
 to use. Samsung, Tesla, Hyundai and Home Assistant names belong to their

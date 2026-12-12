@@ -1,10 +1,11 @@
 """Deterministic live values over a clean Tuscan background."""
 from pathlib import Path
 from datetime import datetime
+import functools
 import math
 import os
 import tempfile
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 # Warm umber, a little lighter than before, so the text reads as part of the painting.
 INK = "#574f3c"
@@ -19,8 +20,8 @@ BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.
 # without a box, so the forecast no longer looks like a phone widget.
 GLOW = (246, 236, 212)
 GLOW_STRENGTH = 0.55
-DIVIDER = "#cdbf9c"
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
+LABEL = "#857a62"  # lighter tone for labels and monograms, so the numbers lead
 LABEL_DEFAULTS = {
     "vehicle1_name": "Tesla",
     "vehicle1_letter": "T",
@@ -56,8 +57,17 @@ def power_text(value):
 def percent_text(value):
     return "—" if value is None else f"{value:.0f}%"
 
+# EB Garamond: a book serif, light enough to sit in the painting. Its letters are
+# smaller than DejaVu's at the same size, so sizes in this file are scaled up.
+BUNDLED_FONT = Path(__file__).parent / "fonts" / "EBGaramond.ttf"
+BUNDLED_SCALE = 1.15
+
+
+@functools.lru_cache(maxsize=None)
 def load_font(size):
-    candidates = [str(Path(__file__).parent / "fonts" / "DejaVuSerif.ttf"), "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", "/usr/share/fonts/TTF/DejaVuSerif.ttf", "/usr/share/fonts/dejavu/DejaVuSerif.ttf", "/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf", "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf"]
+    if BUNDLED_FONT.is_file():
+        return ImageFont.truetype(str(BUNDLED_FONT), int(size * BUNDLED_SCALE))
+    candidates = ["/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", "/usr/share/fonts/TTF/DejaVuSerif.ttf", "/usr/share/fonts/dejavu/DejaVuSerif.ttf", "/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf", "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf"]
     for path in candidates:
         if Path(path).is_file():
             return ImageFont.truetype(path, size)
@@ -94,6 +104,57 @@ def draw_weather(d, cx, cy, condition, scale=1):
                 d.text((cx+x*s,cy+27*s),"*",font=load_font(int(20*s)),fill=INK,anchor="mm")
     else:
         d.text((cx,cy),"—",font=load_font(int(32*s)),fill=INK,anchor="mm")
+
+def outline_weather(layer, cx, cy, condition, scale=1, alpha=170):
+    """Thin pencil-like outline icon: the filled shape minus its inside."""
+    _C = ImageChops
+    s=scale
+    mask=Image.new("L",layer.size,0); m=ImageDraw.Draw(mask)
+    lines=Image.new("L",layer.size,0); l=ImageDraw.Draw(lines)
+    w=max(2,round(2.2*s))
+    def cloud(x,y):
+        for a,b,r in [(x-19*s,y,18*s),(x,y-9*s,24*s),(x+23*s,y+1*s,17*s)]:
+            m.ellipse((a-r,b-r,a+r,b+r),fill=255)
+        m.rounded_rectangle((x-31*s,y,x+32*s,y+18*s),radius=9*s,fill=255)
+    def sun(x,y,r=15):
+        r*=s; m.ellipse((x-r,y-r,x+r,y+r),fill=255)
+        for i in range(8):
+            a=i*math.pi/4
+            l.line((x+(r+6*s)*math.cos(a),y+(r+6*s)*math.sin(a),x+(r+13*s)*math.cos(a),y+(r+13*s)*math.sin(a)),fill=255,width=w)
+    if condition=="sunny": sun(cx,cy)
+    elif condition=="clear-night":
+        m.ellipse((cx-20*s,cy-20*s,cx+20*s,cy+20*s),fill=255)
+    elif condition in WEATHER_NAMES:
+        if condition=="partlycloudy": sun(cx+20*s,cy-22*s,12)
+        cloud(cx,cy)
+        if condition in ("rainy","pouring","lightning-rainy","snowy-rainy"):
+            for x in (-14,0,14):
+                l.line((cx+x*s,cy+28*s,cx+(x-4)*s,cy+37*s),fill=255,width=w)
+        if condition == "snowy":
+            for x in (-14,0,14):
+                l.ellipse((cx+(x-2)*s,cy+29*s,cx+(x+2)*s,cy+33*s),fill=255)
+    else:
+        return False
+    inner=mask.filter(ImageFilter.MinFilter(2*w+1))
+    edge=_C.subtract(mask,inner)
+    if condition=="partlycloudy":
+        # Sun behind the cloud: hide its rays and rim where the cloud is.
+        cm=Image.new("L",layer.size,0); c2=ImageDraw.Draw(cm)
+        x,y=cx,cy
+        for a_,b_,r in [(x-19*s,y,18*s),(x,y-9*s,24*s),(x+23*s,y+1*s,17*s)]:
+            c2.ellipse((a_-r,b_-r,a_+r,b_+r),fill=255)
+        c2.rounded_rectangle((x-31*s,y,x+32*s,y+18*s),radius=9*s,fill=255)
+        cin=cm.filter(ImageFilter.MinFilter(2*w+1))
+        lines=_C.subtract(lines,cm)
+        edge=_C.lighter(_C.subtract(edge,cm),_C.subtract(cm,cin))
+    if condition=="clear-night":
+        bite=Image.new("L",layer.size,0); ImageDraw.Draw(bite).ellipse((cx-6*s,cy-26*s,cx+28*s,cy+8*s),fill=255)
+        edge=_C.subtract(edge,bite)
+    shape=_C.lighter(edge,lines).point(lambda v:v*alpha//255)
+    ink=Image.new("RGBA",layer.size,INK)
+    ink.putalpha(shape)
+    layer.alpha_composite(ink)
+    return True
 
 def column_width(x, width=245):
     """Keep centred text inside the frame: never wider than twice the gap to the edge."""
@@ -143,8 +204,9 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     sx,hx,bx=xs[:3]
     # Simple icons are drawn by code so their meaning never changes with data.
     draw_weather(d,sx,110,"sunny",1.15)
-    d.polygon([(hx-32,113),(hx,82),(hx+32,113),(hx+23,113),(hx+23,147),(hx-23,147),(hx-23,113)],fill=INK)
-    d.rectangle((hx-7,123,hx+6,147),fill="#e7d5b3")
+    d.line([(hx-32,113),(hx,84),(hx+32,113)],fill=INK,width=4,joint="curve")
+    d.line([(hx-23,106),(hx-23,147),(hx+23,147),(hx+23,106)],fill=INK,width=4,joint="curve")
+    d.line([(hx-7,147),(hx-7,125),(hx+7,125),(hx+7,147)],fill=INK,width=3)
     d.rounded_rectangle((bx-20,82,bx+20,147),radius=4,outline=INK,width=4)
     d.rectangle((bx-7,75,bx+7,81),fill=INK)
     b=numeric(snapshot,"battery")
@@ -152,13 +214,11 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         d.rectangle((bx-14,141-int(53*b/100),bx+14,141),fill=GREEN)
     # Monograms instead of brand logos: recognisable, but the picture stays a painting.
     for x,(key,prefix,size) in zip(xs[3:],enabled):
-        text(x,112,labels[f"{prefix}_letter"][:2],size)
+        text(x,114,labels[f"{prefix}_letter"][:2],58,fill=LABEL)
     for index,(x,label,key) in enumerate(columns):
         value=numeric(snapshot,key,power=key in ("solar","home"))
         text(x,207,power_text(value) if key in ("solar","home") else percent_text(value),48,max_width=column_width(x))
-        text(x,262,label,24,max_width=column_width(x))
-        if index < len(columns)-1:
-            d.line((x+142,95,x+142,296),fill=DIVIDER,width=1)
+        text(x,262,label,24,fill=LABEL,max_width=column_width(x))
     charge=numeric(snapshot,"battery_charge",True)
     discharge=numeric(snapshot,"battery_discharge",True)
     if charge is None or discharge is None:
@@ -169,25 +229,23 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         detail=f"Discharging · {power_text(discharge)}"
     else:
         detail="Idle"
-    text(bx,300,detail,22,fill=GREEN,max_width=245)
+    text(bx,300,detail,22,fill=LABEL,max_width=245)
     for x,(key,_,_) in zip(xs[3:],enabled):
         p=numeric(snapshot,f"{key}_power",True)
-        text(x,304,"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),21,max_width=column_width(x))
+        text(x,304,"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),21,fill=LABEL,max_width=column_width(x))
     weather=snapshot.get("weather") or {}
     attrs=weather.get("attributes",{})
     condition=weather.get("state","")
-    draw_weather(td,1590,474,condition,1.05)
     temp=finite(attrs.get("temperature"))
     unit=attrs.get("temperature_unit", "")
-    temp_text="—" if temp is None else f"{temp:.0f}°"
-    text(1725,470,temp_text,68)
-    if temp is not None and unit:
-        # The unit sits right after the degree sign, small, so "6°C" reads as one value.
-        right=td.textbbox((1725,470),temp_text,font=load_font(68),anchor="mm")[2]
-        text(right-2,450,unit.lstrip("°"),26,anchor="lm")
-    text(1718,550,WEATHER_NAMES.get(condition,"Weather unavailable"),27,max_width=340)
-    text(1718,588,labels["location_name"],22,max_width=340)
-    d.line((1530,665,1860,665),fill=DIVIDER,width=1)
+    temp_text="—" if temp is None else f"{temp:.0f}"
+    text(1700,388,temp_text,64)
+    if temp is not None:
+        # Degree sign and unit as one small raised mark, so the ring is not as heavy as the digits.
+        right=td.textbbox((1700,388),temp_text,font=load_font(64),anchor="mm")[2]
+        text(right+4,366,"°"+unit.lstrip("°"),26,anchor="lm")
+    text(1712,458,WEATHER_NAMES.get(condition,"Weather unavailable"),26,max_width=340)
+    text(1712,492,labels["location_name"],21,fill=LABEL,max_width=340)
     future=[]
     today=now.date()
     for item in forecast:
@@ -200,20 +258,22 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         except (KeyError, ValueError, TypeError):
             continue
     future.sort(key=lambda item:item[0])
-    for i,x in enumerate((1536,1642,1748,1854)):
+    for i,x in enumerate((1560,1660,1760,1860)):
         if i<len(future):
             stamp,item=future[i]
-            text(x,718,stamp.strftime("%a"),22)
-            draw_weather(td,x,772,item.get("condition",""),.55)
+            text(x,535,stamp.strftime("%a"),21)
+            if not outline_weather(layer,x,573,item.get("condition",""),.55):
+                text(x,573,"—",24)
             high=finite(item.get("temperature"))
-            text(x,832,"—" if high is None else f"{high:.0f}°",26)
+            text(x,622,"—" if high is None else f"{high:.0f}°",24)
         else:
-            text(x,772,"—",26)
+            text(x,575,"—",24)
     # Glow: the text shapes, widened and blurred, in warm paper colour under the text.
     alpha=layer.getchannel("A").filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(7))
     alpha=alpha.point(lambda v:int(v*GLOW_STRENGTH))
     im.paste(Image.new("RGB",im.size,GLOW),(0,0),alpha)
-    im.paste(layer,(0,0),layer)
+    ink=Image.new("RGB",im.size,"white"); ink.paste(layer,(0,0),layer)
+    im=ImageChops.multiply(im,ink)  # paint texture shows through the letters
     out=Path(output)
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(prefix=".frame_energy_",suffix=".jpg",dir=out.parent,delete=False) as f:
