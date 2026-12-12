@@ -4,9 +4,10 @@ from datetime import datetime
 import math
 import os
 import tempfile
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-INK = "#444936"
+# Warm umber, a little lighter than before, so the text reads as part of the painting.
+INK = "#574f3c"
 GREEN = "#526846"
 GOLD = "#c49631"
 # Darker than the sky so clouds stay readable on warm backgrounds yet look painted.
@@ -14,8 +15,11 @@ CLOUD = "#8a8678"
 RIGHT_EDGE = 1900
 # Shipped inside the integration, so HACS users have a picture from the start.
 BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.jpg"
-FORECAST_PANEL = (1486, 684, 1904, 892)
-PANEL_FILL = (243, 232, 205, 120)  # warm paper, semi-transparent
+# A soft warm glow behind the text keeps it readable on a bright sky
+# without a box, so the forecast no longer looks like a phone widget.
+GLOW = (246, 236, 212)
+GLOW_STRENGTH = 0.55
+DIVIDER = "#cdbf9c"
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
 LABEL_DEFAULTS = {
     "vehicle1_name": "Tesla",
@@ -121,14 +125,17 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     with Image.open(background or BUILTIN_BACKGROUND) as source:
         im = ImageOps.fit(source.convert("RGB"), (1920,1080), method=Image.Resampling.LANCZOS)
     d = ImageDraw.Draw(im)
+    # Text goes on its own layer, so a soft glow can be painted under it at the end.
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    td = ImageDraw.Draw(layer)
     def text(x,y,value,size=26,anchor="mm",fill=INK,max_width=None):
         size=int(size)
-        while max_width and size>16 and d.textbbox((0,0),str(value),font=load_font(size))[2]>max_width:
+        while max_width and size>16 and td.textbbox((0,0),str(value),font=load_font(size))[2]>max_width:
             size-=1
-        d.text((x,y),str(value),font=load_font(size),fill=fill,anchor=anchor)
+        td.text((x,y),str(value),font=load_font(size),fill=fill,anchor=anchor)
     text(75,204,f"{now:%A}, {now.day} {now:%B %Y}",29,"lt",max_width=485)
     if show_update_time:
-        text(75,166,f"Updated {now:%H:%M}",22,"lt",fill=QUIET)  # above the date: clear sky, away from the trees
+        text(75,152,f"Updated {now:%H:%M}",22,"lt",fill=QUIET)  # above the date: clear sky, away from the trees
     names=[("Solar generation","solar"),("Home consumption","home"),("Home battery","battery")]
     names+=[(labels[f"{prefix}_name"],key) for key,prefix,_ in enabled]
     xs=column_positions(len(names))
@@ -148,10 +155,10 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         text(x,112,labels[f"{prefix}_letter"][:2],size)
     for index,(x,label,key) in enumerate(columns):
         value=numeric(snapshot,key,power=key in ("solar","home"))
-        text(x,207,power_text(value) if key in ("solar","home") else percent_text(value),56,max_width=column_width(x))
-        text(x,266,label,25,max_width=column_width(x))
+        text(x,207,power_text(value) if key in ("solar","home") else percent_text(value),48,max_width=column_width(x))
+        text(x,262,label,24,max_width=column_width(x))
         if index < len(columns)-1:
-            d.line((x+142,85,x+142,306),fill="#b8ad92",width=1)
+            d.line((x+142,95,x+142,296),fill=DIVIDER,width=1)
     charge=numeric(snapshot,"battery_charge",True)
     discharge=numeric(snapshot,"battery_discharge",True)
     if charge is None or discharge is None:
@@ -162,30 +169,25 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         detail=f"Discharging · {power_text(discharge)}"
     else:
         detail="Idle"
-    text(bx,304,detail,23,fill=GREEN,max_width=245)
+    text(bx,300,detail,22,fill=GREEN,max_width=245)
     for x,(key,_,_) in zip(xs[3:],enabled):
         p=numeric(snapshot,f"{key}_power",True)
-        text(x,304,"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),22,max_width=column_width(x))
+        text(x,304,"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),21,max_width=column_width(x))
     weather=snapshot.get("weather") or {}
     attrs=weather.get("attributes",{})
     condition=weather.get("state","")
-    draw_weather(d,1567,470,condition,1.25)
+    draw_weather(td,1590,474,condition,1.05)
     temp=finite(attrs.get("temperature"))
     unit=attrs.get("temperature_unit", "")
     temp_text="—" if temp is None else f"{temp:.0f}°"
-    text(1718,467,temp_text,88)
+    text(1725,470,temp_text,68)
     if temp is not None and unit:
-        # The unit sits right after the degree sign, so "6°" and "C" read as one value.
-        right=d.textbbox((1718,467),temp_text,font=load_font(88),anchor="mm")[2]
-        text(right-2,444,unit.lstrip("°"),36,anchor="lm")
-    text(1718,559,WEATHER_NAMES.get(condition,"Weather unavailable"),30,max_width=340)
-    text(1718,600,labels["location_name"],24,max_width=340)
-    # A soft paper-coloured panel keeps the small forecast readable over a bright sky.
-    panel=Image.new("RGBA",im.size,(0,0,0,0))
-    ImageDraw.Draw(panel).rounded_rectangle(FORECAST_PANEL,radius=18,fill=PANEL_FILL)
-    im.paste(Image.alpha_composite(im.convert("RGBA"),panel).convert("RGB"))
-    d=ImageDraw.Draw(im)
-    d.line((1510,665,1880,665),fill="#a79b82",width=2)
+        # The unit sits right after the degree sign, small, so "6°C" reads as one value.
+        right=td.textbbox((1725,470),temp_text,font=load_font(68),anchor="mm")[2]
+        text(right-2,450,unit.lstrip("°"),26,anchor="lm")
+    text(1718,550,WEATHER_NAMES.get(condition,"Weather unavailable"),27,max_width=340)
+    text(1718,588,labels["location_name"],22,max_width=340)
+    d.line((1530,665,1860,665),fill=DIVIDER,width=1)
     future=[]
     today=now.date()
     for item in forecast:
@@ -201,12 +203,17 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     for i,x in enumerate((1536,1642,1748,1854)):
         if i<len(future):
             stamp,item=future[i]
-            text(x,723,stamp.strftime("%a"),25)
-            draw_weather(d,x,784,item.get("condition",""),.64)
+            text(x,718,stamp.strftime("%a"),22)
+            draw_weather(td,x,772,item.get("condition",""),.55)
             high=finite(item.get("temperature"))
-            text(x,853,"—" if high is None else f"{high:.0f}°",33)
+            text(x,832,"—" if high is None else f"{high:.0f}°",26)
         else:
-            text(x,782,"—",32)
+            text(x,772,"—",26)
+    # Glow: the text shapes, widened and blurred, in warm paper colour under the text.
+    alpha=layer.getchannel("A").filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(7))
+    alpha=alpha.point(lambda v:int(v*GLOW_STRENGTH))
+    im.paste(Image.new("RGB",im.size,GLOW),(0,0),alpha)
+    im.paste(layer,(0,0),layer)
     out=Path(output)
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(prefix=".frame_energy_",suffix=".jpg",dir=out.parent,delete=False) as f:

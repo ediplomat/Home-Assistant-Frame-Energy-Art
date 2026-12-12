@@ -3,6 +3,18 @@
 All notable changes to Frame Energy Art. Versions 1.1.0 to 1.2.0 were released
 on 11 and 12 October 2026.
 
+## 1.4.3
+
+### Changed
+
+- The picture looks like a painting again. The forecast panel from 1.4.2 is
+  gone. Instead, all text has a soft warm glow behind it, so it stays
+  readable on a bright sky without a box.
+- Text is a warm umber instead of near-black, and the numbers are smaller.
+  The current temperature is smaller too, with a small unit ("11°C").
+- The lines between columns are lighter.
+- The optional update time sits a little higher, in the clear sky.
+
 ## 1.4.2
 
 ### Changed
