@@ -258,6 +258,17 @@ Frame Energy Art is free and open source. If it is useful for you, you can
 [buy me a coffee on Ko-fi](https://ko-fi.com/ediplomat). It helps me test it
 on more TVs. Thank you!
 
+The picture on my own wall runs on these two services. If you want to try
+them, these are my personal referral links: we both get a bonus, and you pay
+nothing extra.
+
+- **Axle Energy** (pays you for letting your home battery help the grid):
+  [my referral link](https://vpp.axle.energy/?ref=R-PVTXLTNF), £25 for you
+  and £25 for me when your first battery is connected.
+- **EDF Energy** (the cheap night tariff the charging is built around):
+  [my referral link](https://edfenergy.com/quote/refer-a-friend/grey-lemur-5634).
+  The bonus for both of us depends on EDF's current offer.
+
 ## Licence and assets
 
 Code and documentation: MIT, see [LICENSE](LICENSE).

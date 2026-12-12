@@ -3,6 +3,24 @@
 All notable changes to Frame Energy Art. Versions 1.1.0 to 1.2.0 were released
 on 11 and 12 October 2026.
 
+## 1.4.4
+
+### Changed
+
+- Text takes its colour from the painting: each letter is the colour of the
+  picture right behind it, only darker. Over a warm sky it is warm, over a
+  blue sky it is bluish, and it works the same on your own background.
+- Everything is quieter: numbers are lighter, and labels, the car monograms
+  (T, H) and the house and battery icons sit close to the painting. You see
+  the picture first and find the numbers when you look for them.
+- The sun icon is a muted gold, so it no longer outshines the painting.
+- Forecast clouds are soft brush strokes with no outline. Their tone shows
+  the weather: light for cloudy, darker for rain, darkest for thunderstorms.
+  The sun has a muted gold wash.
+- "%" and "kW" are smaller and lighter than the numbers, like "°C".
+- README: personal referral links for Axle Energy and EDF Energy in
+  "Support the project", marked as referral links.
+
 ## 1.4.3
 
 ### Changed

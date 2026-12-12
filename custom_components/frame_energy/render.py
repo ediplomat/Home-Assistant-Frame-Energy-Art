@@ -7,10 +7,12 @@ import os
 import tempfile
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-# Warm umber, a little lighter than before, so the text reads as part of the painting.
+# INK and LABEL mark two depths of text while drawing. The final colour is not
+# fixed: each letter takes the colour of the painting right behind it, darkened
+# (see PRIMARY_DEPTH / SECONDARY_DEPTH), so the text works on any background.
 INK = "#574f3c"
 GREEN = "#526846"
-GOLD = "#c49631"
+GOLD = "#c9ab74"  # muted, so the sun icon does not outshine the painting
 # Darker than the sky so clouds stay readable on warm backgrounds yet look painted.
 CLOUD = "#8a8678"
 RIGHT_EDGE = 1900
@@ -19,7 +21,10 @@ BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.
 # A soft warm glow behind the text keeps it readable on a bright sky
 # without a box, so the forecast no longer looks like a phone widget.
 GLOW = (246, 236, 212)
-GLOW_STRENGTH = 0.55
+GLOW_STRENGTH = 0.3
+PRIMARY_DEPTH = 0.50  # numbers: half as bright as the painting behind them
+SECONDARY_DEPTH = 0.70
+UNIT_SCALE = 0.62  # "%" and "kW" next to a number  # labels and monograms: closer to the painting
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
 LABEL = "#857a62"  # lighter tone for labels and monograms, so the numbers lead
 LABEL_DEFAULTS = {
@@ -105,27 +110,44 @@ def draw_weather(d, cx, cy, condition, scale=1):
     else:
         d.text((cx,cy),"—",font=load_font(int(32*s)),fill=INK,anchor="mm")
 
-def outline_weather(layer, cx, cy, condition, scale=1, alpha=170):
-    """Thin pencil-like outline icon: the filled shape minus its inside."""
-    _C = ImageChops
+# How dark the watercolour wash inside a forecast cloud is: rain is heavier.
+WASH = {"cloudy": 120, "partlycloudy": 105, "fog": 95, "windy": 105, "windy-variant": 105,
+        "snowy": 115, "snowy-rainy": 160, "rainy": 175, "pouring": 200,
+        "lightning": 215, "lightning-rainy": 215, "exceptional": 200}
+SUN_WASH = 140  # muted gold inside the sun
+
+
+def outline_weather(layer, cx, cy, condition, scale=1, alpha=170, paint=None):
+    """Watercolour icon: a thin outline plus a soft wash inside.
+
+    Clouds get a wash on the text layer, so it takes the painting's colour and
+    is darker for rain. The sun gets a muted gold wash painted on ``paint``.
+    Returns False for an unknown condition.
+    """
     s=scale
-    mask=Image.new("L",layer.size,0); m=ImageDraw.Draw(mask)
-    lines=Image.new("L",layer.size,0); l=ImageDraw.Draw(lines)
     w=max(2,round(2.2*s))
+    size=layer.size
+    def blank():
+        return Image.new("L",size,0)
+    cloud_m, sun_m, lines = blank(), blank(), blank()
+    c, u, l = ImageDraw.Draw(cloud_m), ImageDraw.Draw(sun_m), ImageDraw.Draw(lines)
     def cloud(x,y):
         for a,b,r in [(x-19*s,y,18*s),(x,y-9*s,24*s),(x+23*s,y+1*s,17*s)]:
-            m.ellipse((a-r,b-r,a+r,b+r),fill=255)
-        m.rounded_rectangle((x-31*s,y,x+32*s,y+18*s),radius=9*s,fill=255)
+            c.ellipse((a-r,b-r,a+r,b+r),fill=255)
+        c.rounded_rectangle((x-31*s,y,x+32*s,y+18*s),radius=9*s,fill=255)
     def sun(x,y,r=15):
-        r*=s; m.ellipse((x-r,y-r,x+r,y+r),fill=255)
+        r*=s; u.ellipse((x-r,y-r,x+r,y+r),fill=255)
         for i in range(8):
             a=i*math.pi/4
             l.line((x+(r+6*s)*math.cos(a),y+(r+6*s)*math.sin(a),x+(r+13*s)*math.cos(a),y+(r+13*s)*math.sin(a)),fill=255,width=w)
-    if condition=="sunny": sun(cx,cy)
+    if condition=="sunny":
+        sun(cx,cy)
     elif condition=="clear-night":
-        m.ellipse((cx-20*s,cy-20*s,cx+20*s,cy+20*s),fill=255)
+        u.ellipse((cx-20*s,cy-20*s,cx+20*s,cy+20*s),fill=255)
+        u.ellipse((cx-6*s,cy-26*s,cx+28*s,cy+8*s),fill=0)
     elif condition in WEATHER_NAMES:
-        if condition=="partlycloudy": sun(cx+20*s,cy-22*s,12)
+        if condition=="partlycloudy":
+            sun(cx+20*s,cy-22*s,12)
         cloud(cx,cy)
         if condition in ("rainy","pouring","lightning-rainy","snowy-rainy"):
             for x in (-14,0,14):
@@ -133,28 +155,43 @@ def outline_weather(layer, cx, cy, condition, scale=1, alpha=170):
         if condition == "snowy":
             for x in (-14,0,14):
                 l.ellipse((cx+(x-2)*s,cy+29*s,cx+(x+2)*s,cy+33*s),fill=255)
+        if condition in ("lightning","lightning-rainy"):
+            l.line((cx+2*s,cy+20*s,cx-3*s,cy+30*s,cx+3*s,cy+30*s,cx-2*s,cy+40*s),fill=255,width=w)
     else:
         return False
-    inner=mask.filter(ImageFilter.MinFilter(2*w+1))
-    edge=_C.subtract(mask,inner)
-    if condition=="partlycloudy":
-        # Sun behind the cloud: hide its rays and rim where the cloud is.
-        cm=Image.new("L",layer.size,0); c2=ImageDraw.Draw(cm)
-        x,y=cx,cy
-        for a_,b_,r in [(x-19*s,y,18*s),(x,y-9*s,24*s),(x+23*s,y+1*s,17*s)]:
-            c2.ellipse((a_-r,b_-r,a_+r,b_+r),fill=255)
-        c2.rounded_rectangle((x-31*s,y,x+32*s,y+18*s),radius=9*s,fill=255)
-        cin=cm.filter(ImageFilter.MinFilter(2*w+1))
-        lines=_C.subtract(lines,cm)
-        edge=_C.lighter(_C.subtract(edge,cm),_C.subtract(cm,cin))
-    if condition=="clear-night":
-        bite=Image.new("L",layer.size,0); ImageDraw.Draw(bite).ellipse((cx-6*s,cy-26*s,cx+28*s,cy+8*s),fill=255)
-        edge=_C.subtract(edge,bite)
-    shape=_C.lighter(edge,lines).point(lambda v:v*alpha//255)
-    ink=Image.new("RGBA",layer.size,INK)
+    # The cloud stands in front: the sun is hidden where the cloud is.
+    sun_m=ImageChops.subtract(sun_m,cloud_m)
+    lines=ImageChops.subtract(lines,cloud_m)
+    def edge(m):
+        return ImageChops.subtract(m,m.filter(ImageFilter.MinFilter(2*w+1)))
+    # No hard outline on clouds: a soft-edged wash with a brushy texture, so the
+    # cloud sits in the painting like another stroke. Rain, snow and rays stay lines.
+    soft=cloud_m.filter(ImageFilter.GaussianBlur(max(1.5,3*s)))
+    soft=ImageChops.multiply(soft,_brush(size))
+    wash=soft.point(lambda v:v*WASH.get(condition,0)//255)
+    marks=ImageChops.lighter(edge(sun_m),lines)
+    shape=ImageChops.lighter(marks.point(lambda v:v*alpha//255),wash)
+    ink=Image.new("RGBA",size,INK)
     ink.putalpha(shape)
     layer.alpha_composite(ink)
+    if paint is not None:
+        paint.paste(Image.new("RGB",size,GOLD),(0,0),sun_m.point(lambda v:v*SUN_WASH//255))
     return True
+
+
+@functools.lru_cache(maxsize=4)
+def _brush(size):
+    """Streaky texture, like dry brush strokes: wide noise stretched sideways."""
+    import random
+    rnd=random.Random(7)
+    small=Image.new("L",(size[0]//24,size[1]//4))
+    small.putdata([rnd.randint(150,255) for _ in range(small.width*small.height)])
+    return small.resize(size,Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(1.2))
+
+
+def _lum(colour):
+    return Image.new("RGB",(1,1),colour).convert("L").getpixel((0,0))
+
 
 def column_width(x, width=245):
     """Keep centred text inside the frame: never wider than twice the gap to the edge."""
@@ -194,6 +231,15 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         while max_width and size>16 and td.textbbox((0,0),str(value),font=load_font(size))[2]>max_width:
             size-=1
         td.text((x,y),str(value),font=load_font(size),fill=fill,anchor=anchor)
+    def value_with_unit(x,y,number,unit,size):
+        """The number leads; its unit is smaller and lighter, on the same baseline."""
+        usize=int(size*UNIT_SCALE)
+        nw=td.textlength(number,font=load_font(size))
+        uw=td.textlength(unit,font=load_font(usize))
+        left=x-(nw+uw)/2
+        base=y+td.textbbox((0,0),"0",font=load_font(size),anchor="lm")[3]
+        td.text((left,base),number,font=load_font(size),fill=INK,anchor="ls")
+        td.text((left+nw,base),unit,font=load_font(usize),fill=LABEL,anchor="ls")
     text(75,204,f"{now:%A}, {now.day} {now:%B %Y}",29,"lt",max_width=485)
     if show_update_time:
         text(75,152,f"Updated {now:%H:%M}",22,"lt",fill=QUIET)  # above the date: clear sky, away from the trees
@@ -204,11 +250,11 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     sx,hx,bx=xs[:3]
     # Simple icons are drawn by code so their meaning never changes with data.
     draw_weather(d,sx,110,"sunny",1.15)
-    d.line([(hx-32,113),(hx,84),(hx+32,113)],fill=INK,width=4,joint="curve")
-    d.line([(hx-23,106),(hx-23,147),(hx+23,147),(hx+23,106)],fill=INK,width=4,joint="curve")
-    d.line([(hx-7,147),(hx-7,125),(hx+7,125),(hx+7,147)],fill=INK,width=3)
-    d.rounded_rectangle((bx-20,82,bx+20,147),radius=4,outline=INK,width=4)
-    d.rectangle((bx-7,75,bx+7,81),fill=INK)
+    td.line([(hx-32,113),(hx,84),(hx+32,113)],fill=LABEL,width=4,joint="curve")
+    td.line([(hx-23,106),(hx-23,147),(hx+23,147),(hx+23,106)],fill=LABEL,width=4,joint="curve")
+    td.line([(hx-7,147),(hx-7,125),(hx+7,125),(hx+7,147)],fill=LABEL,width=3)
+    td.rounded_rectangle((bx-20,82,bx+20,147),radius=4,outline=LABEL,width=4)
+    td.rectangle((bx-7,75,bx+7,81),fill=LABEL)
     b=numeric(snapshot,"battery")
     if b is not None:
         d.rectangle((bx-14,141-int(53*b/100),bx+14,141),fill=GREEN)
@@ -217,7 +263,12 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         text(x,114,labels[f"{prefix}_letter"][:2],58,fill=LABEL)
     for index,(x,label,key) in enumerate(columns):
         value=numeric(snapshot,key,power=key in ("solar","home"))
-        text(x,207,power_text(value) if key in ("solar","home") else percent_text(value),48,max_width=column_width(x))
+        if value is None:
+            text(x,207,"—",48)
+        elif key in ("solar","home"):
+            value_with_unit(x,207,f"{value:.2f}"," kW",48)
+        else:
+            value_with_unit(x,207,f"{value:.0f}","%",48)
         text(x,262,label,24,fill=LABEL,max_width=column_width(x))
     charge=numeric(snapshot,"battery_charge",True)
     discharge=numeric(snapshot,"battery_discharge",True)
@@ -262,18 +313,25 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         if i<len(future):
             stamp,item=future[i]
             text(x,535,stamp.strftime("%a"),21)
-            if not outline_weather(layer,x,573,item.get("condition",""),.55):
+            if not outline_weather(layer,x,573,item.get("condition",""),.55,paint=im):
                 text(x,573,"—",24)
             high=finite(item.get("temperature"))
             text(x,622,"—" if high is None else f"{high:.0f}°",24)
         else:
             text(x,575,"—",24)
+    tint=im.filter(ImageFilter.GaussianBlur(28))  # before the glow, so the glow does not tint the letters
     # Glow: the text shapes, widened and blurred, in warm paper colour under the text.
     alpha=layer.getchannel("A").filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(7))
     alpha=alpha.point(lambda v:int(v*GLOW_STRENGTH))
     im.paste(Image.new("RGB",im.size,GLOW),(0,0),alpha)
-    ink=Image.new("RGB",im.size,"white"); ink.paste(layer,(0,0),layer)
-    im=ImageChops.multiply(im,ink)  # paint texture shows through the letters
+    # Colour from the painting: blur it, then darken by the depth of each letter.
+    lo,hi=_lum(INK),_lum(LABEL)
+    def depth(v):
+        t=min(1.0,max(0.0,(v-lo)/(hi-lo))) if hi!=lo else 0.0
+        return int(255*(PRIMARY_DEPTH+t*(SECONDARY_DEPTH-PRIMARY_DEPTH)))
+    k=layer.convert("RGB").convert("L").point(depth)
+    painted=ImageChops.multiply(tint,Image.merge("RGB",(k,k,k)))
+    im.paste(painted,(0,0),layer.getchannel("A").point(lambda v:v*92//100))
     out=Path(output)
     out.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(prefix=".frame_energy_",suffix=".jpg",dir=out.parent,delete=False) as f:
