@@ -3,10 +3,29 @@
 All notable changes to Frame Energy Art. Versions 1.1.0 to 1.2.0 were released
 on 11 and 12 October 2026.
 
-## 1.4.4
+## 1.5.0 (not released yet)
+
+### Fixed
+
+- The picture reaches the TV more often. Sometimes the TV accepts the
+  connection but its Art Mode does not answer. Before, an update then waited
+  two minutes and failed. Now it connects again, up to three times, and only
+  then gives up.
+- The error on the status sensor says what the TV sent ("the TV sent:
+  nothing" or which messages), and a TV that cannot be reached at all is
+  named as such ("The TV could not be reached at ...").
+- The log is quiet: one warning when the TV stops taking pictures and one
+  when it takes them again, instead of a long error on every update.
+- The sun in the forecast is a small muted gold sun again, with smooth
+  edges, not a dark blot.
 
 ### Changed
 
+- The painting's brush strokes show lightly inside the letters, as if the
+  text were painted on the same canvas.
+- HACS installs from the repository, not from the release zip. Nothing
+  changes for you; the zip is still attached to every release for manual
+  installs.
 - Text takes its colour from the painting: each letter is the colour of the
   picture right behind it, only darker. Over a warm sky it is warm, over a
   blue sky it is bluish, and it works the same on your own background.

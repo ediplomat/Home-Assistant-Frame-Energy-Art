@@ -23,8 +23,8 @@ BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.
 GLOW = (246, 236, 212)
 GLOW_STRENGTH = 0.3
 PRIMARY_DEPTH = 0.50  # numbers: half as bright as the painting behind them
-SECONDARY_DEPTH = 0.70
-UNIT_SCALE = 0.62  # "%" and "kW" next to a number  # labels and monograms: closer to the painting
+SECONDARY_DEPTH = 0.70  # labels and monograms: closer to the painting
+UNIT_SCALE = 0.62  # "%" and "kW" next to a number
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
 LABEL = "#857a62"  # lighter tone for labels and monograms, so the numbers lead
 LABEL_DEFAULTS = {
@@ -114,68 +114,70 @@ def draw_weather(d, cx, cy, condition, scale=1):
 WASH = {"cloudy": 120, "partlycloudy": 105, "fog": 95, "windy": 105, "windy-variant": 105,
         "snowy": 115, "snowy-rainy": 160, "rainy": 175, "pouring": 200,
         "lightning": 215, "lightning-rainy": 215, "exceptional": 200}
-SUN_WASH = 140  # muted gold inside the sun
+SUN_WASH = 215
+SUN = "#bd9148"  # deeper than GOLD: this sun is tiny and must hold against a golden sky
+ICON_SMOOTH = 4  # icons are drawn this many times larger, then reduced: smooth edges
 
 
 def outline_weather(layer, cx, cy, condition, scale=1, alpha=170, paint=None):
-    """Watercolour icon: a thin outline plus a soft wash inside.
+    """Forecast icon made of soft brush strokes, with no outline.
 
-    Clouds get a wash on the text layer, so it takes the painting's colour and
-    is darker for rain. The sun gets a muted gold wash painted on ``paint``.
+    Clouds are a wash on the text layer, so they take the painting's colour
+    and are darker for rain. The sun is muted gold, painted on ``paint``.
     Returns False for an unknown condition.
     """
-    s=scale
-    w=max(2,round(2.2*s))
-    size=layer.size
+    if condition not in WEATHER_NAMES:
+        return False
+    half=math.ceil(62*scale)
+    k=ICON_SMOOTH
+    s=scale*k
+    c0=half*k  # centre of the enlarged tile
+    w=max(k,round(2.4*s))
     def blank():
-        return Image.new("L",size,0)
+        return Image.new("L",(2*c0,2*c0),0)
     cloud_m, sun_m, lines = blank(), blank(), blank()
     c, u, l = ImageDraw.Draw(cloud_m), ImageDraw.Draw(sun_m), ImageDraw.Draw(lines)
     def cloud(x,y):
         for a,b,r in [(x-19*s,y,18*s),(x,y-9*s,24*s),(x+23*s,y+1*s,17*s)]:
             c.ellipse((a-r,b-r,a+r,b+r),fill=255)
         c.rounded_rectangle((x-31*s,y,x+32*s,y+18*s),radius=9*s,fill=255)
-    def sun(x,y,r=15):
+    def sun(x,y,r):
         r*=s; u.ellipse((x-r,y-r,x+r,y+r),fill=255)
         for i in range(8):
             a=i*math.pi/4
-            l.line((x+(r+6*s)*math.cos(a),y+(r+6*s)*math.sin(a),x+(r+13*s)*math.cos(a),y+(r+13*s)*math.sin(a)),fill=255,width=w)
+            u.line((x+(r+5*s)*math.cos(a),y+(r+5*s)*math.sin(a),x+(r+12*s)*math.cos(a),y+(r+12*s)*math.sin(a)),fill=255,width=w)
     if condition=="sunny":
-        sun(cx,cy)
+        sun(c0,c0,17)
     elif condition=="clear-night":
-        u.ellipse((cx-20*s,cy-20*s,cx+20*s,cy+20*s),fill=255)
-        u.ellipse((cx-6*s,cy-26*s,cx+28*s,cy+8*s),fill=0)
-    elif condition in WEATHER_NAMES:
+        u.ellipse((c0-20*s,c0-20*s,c0+20*s,c0+20*s),fill=255)
+        u.ellipse((c0-6*s,c0-26*s,c0+28*s,c0+8*s),fill=0)
+    else:
         if condition=="partlycloudy":
-            sun(cx+20*s,cy-22*s,12)
-        cloud(cx,cy)
+            sun(c0+21*s,c0-22*s,15)
+        cloud(c0-(5*s if condition=="partlycloudy" else 0),c0+(3*s if condition=="partlycloudy" else 0))
         if condition in ("rainy","pouring","lightning-rainy","snowy-rainy"):
             for x in (-14,0,14):
-                l.line((cx+x*s,cy+28*s,cx+(x-4)*s,cy+37*s),fill=255,width=w)
+                l.line((c0+x*s,c0+28*s,c0+(x-4)*s,c0+37*s),fill=255,width=w)
         if condition == "snowy":
             for x in (-14,0,14):
-                l.ellipse((cx+(x-2)*s,cy+29*s,cx+(x+2)*s,cy+33*s),fill=255)
+                l.ellipse((c0+(x-2)*s,c0+29*s,c0+(x+2)*s,c0+33*s),fill=255)
         if condition in ("lightning","lightning-rainy"):
-            l.line((cx+2*s,cy+20*s,cx-3*s,cy+30*s,cx+3*s,cy+30*s,cx-2*s,cy+40*s),fill=255,width=w)
-    else:
-        return False
+            l.line((c0+2*s,c0+20*s,c0-3*s,c0+30*s,c0+3*s,c0+30*s,c0-2*s,c0+40*s),fill=255,width=w)
     # The cloud stands in front: the sun is hidden where the cloud is.
     sun_m=ImageChops.subtract(sun_m,cloud_m)
     lines=ImageChops.subtract(lines,cloud_m)
-    def edge(m):
-        return ImageChops.subtract(m,m.filter(ImageFilter.MinFilter(2*w+1)))
-    # No hard outline on clouds: a soft-edged wash with a brushy texture, so the
-    # cloud sits in the painting like another stroke. Rain, snow and rays stay lines.
-    soft=cloud_m.filter(ImageFilter.GaussianBlur(max(1.5,3*s)))
-    soft=ImageChops.multiply(soft,_brush(size))
-    wash=soft.point(lambda v:v*WASH.get(condition,0)//255)
-    marks=ImageChops.lighter(edge(sun_m),lines)
-    shape=ImageChops.lighter(marks.point(lambda v:v*alpha//255),wash)
-    ink=Image.new("RGBA",size,INK)
+    cloud_m, sun_m, lines = (m.reduce(k) for m in (cloud_m, sun_m, lines))
+    left, top = round(cx)-half, round(cy)-half
+    brush=_brush(layer.size).crop((left,top,left+2*half,top+2*half))
+    soft=cloud_m.filter(ImageFilter.GaussianBlur(max(1.2,2.4*scale)))
+    wash=ImageChops.multiply(soft,brush).point(lambda v:v*WASH.get(condition,0)//255)
+    shape=ImageChops.lighter(lines.point(lambda v:v*alpha//255),wash)
+    ink=Image.new("RGBA",shape.size,INK)
     ink.putalpha(shape)
-    layer.alpha_composite(ink)
+    layer.alpha_composite(ink,(max(left,0),max(top,0)),(max(-left,0),max(-top,0)))
     if paint is not None:
-        paint.paste(Image.new("RGB",size,GOLD),(0,0),sun_m.point(lambda v:v*SUN_WASH//255))
+        gold=ImageChops.multiply(sun_m.filter(ImageFilter.GaussianBlur(0.6)),brush)
+        paint.paste(Image.new("RGB",shape.size,SUN),(left,top),gold.point(lambda v:v*SUN_WASH//255))
     return True
 
 
@@ -209,6 +211,18 @@ def column_positions(count):
         return list(FIVE_COLUMNS)
     first = COLUMN_CENTRE - COLUMN_GAP * (count - 1) / 2
     return [round(first + COLUMN_GAP * i) for i in range(count)]
+
+
+# How strongly the painting's brush strokes show inside the letters.
+# 0 = flat colour (as in 1.4.4); 6 is easy to see from close, not from the sofa.
+LETTER_TEXTURE = 3
+
+
+def _strokes(im, strength):
+    """Relief of the paint: 128 is flat, lighter and darker are the strokes."""
+    grey=im.convert("L")
+    flat=grey.filter(ImageFilter.GaussianBlur(5))
+    return ImageChops.subtract(grey,flat,scale=1/strength,offset=128).point(lambda v:min(200,max(70,v)))
 
 
 def render(background, output, snapshot, forecast, now, labels=None, cars=None, show_update_time=False):
@@ -320,6 +334,7 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         else:
             text(x,575,"—",24)
     tint=im.filter(ImageFilter.GaussianBlur(28))  # before the glow, so the glow does not tint the letters
+    strokes=_strokes(im,LETTER_TEXTURE) if LETTER_TEXTURE else None
     # Glow: the text shapes, widened and blurred, in warm paper colour under the text.
     alpha=layer.getchannel("A").filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(7))
     alpha=alpha.point(lambda v:int(v*GLOW_STRENGTH))
@@ -331,6 +346,9 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         return int(255*(PRIMARY_DEPTH+t*(SECONDARY_DEPTH-PRIMARY_DEPTH)))
     k=layer.convert("RGB").convert("L").point(depth)
     painted=ImageChops.multiply(tint,Image.merge("RGB",(k,k,k)))
+    if strokes is not None:
+        # The letters get the relief of the paint under them, as if painted on the same canvas.
+        painted=ImageChops.multiply(painted,Image.merge("RGB",(strokes,)*3)).point(lambda v:min(255,v*2))
     im.paste(painted,(0,0),layer.getchannel("A").point(lambda v:v*92//100))
     out=Path(output)
     out.parent.mkdir(parents=True,exist_ok=True)

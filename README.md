@@ -227,6 +227,8 @@ only the cards that come with Home Assistant.
   the TV: hold the power button on the remote for about 5 seconds, until the
   Samsung logo appears. Your pictures stay on the TV. The next update works
   again.
+- **"The TV could not be reached":** the TV is unplugged, off at the wall or
+  has a new IP address. Give it a fixed IP address in your router.
 - **Missing background:** check the path and that the file exists.
 - **Dashes instead of numbers:** check entity IDs, availability and units.
 - **No forecast:** the weather entity must support daily forecasts.

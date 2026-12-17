@@ -128,7 +128,7 @@ class UploaderTests(unittest.TestCase):
         self.assertTrue(fake.aborted)
         self.assertTrue(fake.closed)
         timer = FakeTimer.created[-1]
-        self.assertEqual(timer.interval, tv.TOTAL_TIMEOUT)
+        self.assertAlmostEqual(timer.interval, tv.TOTAL_TIMEOUT, delta=1)
         self.assertTrue(timer.daemon)
 
     def test_watchdog_ends_a_stuck_handshake_with_a_clear_message(self):
@@ -140,6 +140,67 @@ class UploaderTests(unittest.TestCase):
         self.assertIn("Allow", str(caught.exception))
         self.assertTrue(FakeTimer.created[-1].cancelled)
         self.assertTrue(fake.closed)
+
+    def test_silent_tv_gets_a_new_connection(self):
+        silent, answering = HangingTV(), FakeTV([art("image_added", content_id="MY_F0012"),
+                                                 art("artmode_status", value="on")])
+        silent.replies = []  # accepts the connection, then says nothing
+        calls = []
+
+        def connector(url, **kwargs):
+            calls.append(url)
+            return silent if len(calls) == 1 else answering
+
+        result = tv.publish("10.0.0.5", "T0", b"JPEG", [], connector=connector)
+        self.assertEqual(result["content_id"], "MY_F0012")
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(silent.closed)
+        self.assertEqual(silent.binary, [])  # the picture is sent once, never twice
+        self.assertEqual(len(answering.binary), 1)
+        self.assertEqual(FakeTimer.created[0].interval, tv.HANDSHAKE_TRIES[0])
+        self.assertTrue(FakeTimer.created[-1].cancelled)
+
+    def test_error_says_what_the_tv_sent(self):
+        for replies, heard in (([], "the TV sent: nothing"),
+                               ([json.dumps({"event": "ms.channel.connect", "data": {}})], "the TV sent: ms.channel.connect")):
+            calls = []
+
+            def connector(url, **kwargs):
+                fake = HangingTV()
+                fake.replies = list(replies)
+                calls.append(fake)
+                return fake
+
+            with self.assertRaises(tv.FrameError) as caught:
+                tv.publish("10.0.0.5", "T0", b"JPEG", [], connector=connector)
+            self.assertIn(heard, str(caught.exception))
+            self.assertIn("Connected 3 times", str(caught.exception))
+            self.assertEqual(len(calls), len(tv.HANDSHAKE_TRIES))
+            self.assertTrue(all(fake.closed for fake in calls))
+
+    def test_pairing_knocks_only_once(self):
+        calls = []
+
+        def connector(url, **kwargs):
+            calls.append(url)
+            fake = HangingTV()
+            fake.replies = []
+            return fake
+
+        with self.assertRaises(tv.FrameError):
+            tv.pair("10.0.0.5", connector=connector)
+        self.assertEqual(len(calls), 1)  # a second try would close the "Allow" message
+
+    def test_handshake_tries_fit_in_the_total_time(self):
+        self.assertLessEqual(sum(tv.HANDSHAKE_TRIES), tv.TOTAL_TIMEOUT)
+
+    def test_unreachable_tv_is_named(self):
+        def connector(url, **kwargs):
+            raise TimeoutError("timed out")
+
+        with self.assertRaises(tv.FrameError) as caught:
+            tv.publish("10.0.0.5", "T0", b"JPEG", [], connector=connector)
+        self.assertIn("could not be reached at 10.0.0.5", str(caught.exception))
 
     def test_watchdog_is_stopped_after_a_normal_update(self):
         fake = FakeTV([art("image_added", content_id="MY_F0012"), art("artmode_status", value="on")])

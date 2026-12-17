@@ -1,7 +1,8 @@
 name: Release zip
 
-# Attach frame_energy.zip to every published release. HACS installs from this
-# file, and GitHub counts its downloads for each version.
+# Attach frame_energy.zip to every published release, for manual installs.
+# HACS installs from the repository itself, so the main branch can be
+# installed for testing before a release.
 on:
   release:
     types: [published]

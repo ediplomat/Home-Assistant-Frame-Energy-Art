@@ -29,6 +29,12 @@ PAIRING_TIMEOUT = 35  # time for a person to press "Allow" on the TV
 REPLY_TIMEOUT = 15
 LIST_REPLY_TIMEOUT = 60  # older Frames can be slow to send the picture list
 TOTAL_TIMEOUT = 120  # the whole talk with the TV must end within this time
+# A healthy TV opens the Art Mode channel in about two seconds. Sometimes it
+# accepts the connection and then says nothing, so a normal update knocks again
+# instead of waiting two minutes on a dead line. The last try gets the rest of
+# the time, up to 60 seconds, for a TV that is only slow.
+HANDSHAKE_TRIES = (20, 20, 60)
+PAIRING_TRIES = (TOTAL_TIMEOUT,)  # one patient try: a person must find "Allow"
 MAX_DELETES = 5  # old images tried per update; the rest wait for the next one
 MY_PHOTOS = "MY-C0002"  # Art Mode category of uploaded pictures
 
@@ -134,15 +140,17 @@ class FrameClient:
     # Replaceable in tests. The watchdog runs in its own thread.
     timer_factory = threading.Timer
 
-    def __init__(self, host: str, token: str | None, connector=None):
+    def __init__(self, host: str, token: str | None, connector=None, tries: tuple[int, ...] = HANDSHAKE_TRIES):
         self.host = host
         self.token = token
         self._connector = connector
+        self._tries = tries
         self.conn = None
         self.ready = False
         self.deadline = None
         self.timed_out = False
         self._watchdog = None
+        self._heard: list[str] = []  # what the TV said while the channel was opening
 
     def _arm(self) -> None:
         """Give the next socket operation what is left of the total time."""
@@ -170,56 +178,88 @@ class FrameClient:
             self._watchdog.cancel()
             self._watchdog = None
 
-    def _fail(self, message: str, exc: Exception | None = None) -> FrameError:
+    def _start_watchdog(self, seconds: float) -> None:
         self._stop_watchdog()
-        try:
-            self.conn.close()
-        except Exception:
-            pass
-        if self.timed_out:
-            message = "The TV took too long to answer (is an \"Allow\" message waiting on the TV?)"
-        return FrameError(f"{message} ({exc})" if exc and not self.timed_out else message)
+        self._watchdog = self.timer_factory(seconds, self._force_close)
+        self._watchdog.daemon = True
+        self._watchdog.start()
 
-    def __enter__(self):
+    def _close(self) -> None:
+        self._stop_watchdog()
+        if self.conn is not None:
+            try:
+                self.conn.close()
+            except Exception:  # already closed or broken: nothing more to do
+                pass
+
+    def _connect(self) -> None:
         connect = self._connector
         if connect is None:
             import websocket  # websocket-client, installed via manifest requirements
             connect = websocket.create_connection
-        self.deadline = time.monotonic() + TOTAL_TIMEOUT
-        self.conn = connect(
-            art_url(self.host, self.token),
-            timeout=CONNECT_TIMEOUT,
-            sslopt={"cert_reqs": ssl.CERT_NONE},  # the TV uses a self-signed certificate
-        )
-        self._watchdog = self.timer_factory(TOTAL_TIMEOUT, self._force_close)
-        self._watchdog.daemon = True
-        self._watchdog.start()
+        try:
+            self.conn = connect(
+                art_url(self.host, self.token),
+                timeout=min(CONNECT_TIMEOUT, time_left(self.deadline)),
+                sslopt={"cert_reqs": ssl.CERT_NONE},  # the TV uses a self-signed certificate
+            )
+        except FrameError:
+            raise
+        except Exception as exc:
+            raise FrameError(
+                f"The TV could not be reached at {self.host} (is it unplugged, or did its IP address change?) ({exc})"
+            ) from exc
+
+    def _handshake(self, limit: float) -> bool:
+        """Open the Art Mode channel. False = the TV stayed silent, so try again."""
+        self._heard = []
+        self.timed_out = False
+        self._start_watchdog(min(limit, time_left(self.deadline)))
         for _ in range(10):
             try:
-                self.conn.settimeout(min(PAIRING_TIMEOUT, time_left(self.deadline)))
+                self.conn.settimeout(min(PAIRING_TIMEOUT, limit, time_left(self.deadline)))
                 msg = json.loads(self.conn.recv())
             except Exception as exc:
-                raise self._fail("TV did not accept the connection", exc) from exc
+                _LOGGER.debug("TV did not open the Art Mode channel in time (%s); heard: %s", exc, self._heard)
+                return False
             event = msg.get("event")
+            self._heard.append(str(event))
             if event == "ms.channel.connect":
                 new_token = (msg.get("data") or {}).get("token")
                 if new_token:
                     self.token = str(new_token)
             elif event == "ms.channel.unauthorized":
-                raise self._fail("Connection was refused on the TV")
+                self._close()
+                raise FrameError("Connection was refused on the TV")
             elif event == "ms.channel.ready":
                 self.ready = True
                 break
-        self.conn.settimeout(REPLY_TIMEOUT)
-        return self
+        return True
+
+    def __enter__(self):
+        self.deadline = time.monotonic() + TOTAL_TIMEOUT
+        tried = 0
+        for limit in self._tries:
+            if tried and self.deadline - time.monotonic() <= 0:
+                break
+            self._connect()
+            tried += 1
+            if self._handshake(limit):
+                # The rest of the talk gets what is left of the total time.
+                self._start_watchdog(time_left(self.deadline))
+                self.conn.settimeout(REPLY_TIMEOUT)
+                return self
+            self._close()
+        # Say what the TV did send: "nothing" and "connected, but Art Mode is
+        # not ready" are different problems with different answers.
+        heard = ", ".join(self._heard) or "nothing"
+        times = "once" if tried == 1 else f"{tried} times"
+        raise FrameError(
+            f"The TV took too long to answer (is an \"Allow\" message waiting on the TV?). "
+            f"Connected {times}, the TV sent: {heard}")
 
     def __exit__(self, *exc):
-        self._stop_watchdog()
-        if self.conn is not None:
-            try:
-                self.conn.close()
-            except Exception:
-                pass
+        self._close()
 
     def upload(self, jpeg: bytes, matte: str = "none") -> str:
         self._arm()
@@ -277,7 +317,7 @@ def pair(host: str, connector=None) -> str:
     Some models (for example the 2019 Frame) open the Art Mode channel without
     any token. That is a successful pairing too: an empty token is returned.
     """
-    with FrameClient(host, None, connector) as client:
+    with FrameClient(host, None, connector, tries=PAIRING_TRIES) as client:
         if not client.ready:
             raise FrameError("The TV did not open the Art Mode channel")
         return client.token or ""

@@ -38,6 +38,7 @@ async def async_setup_entry(hass, entry):
         "last_upload_confirmed": None,
         "content_id": None,
         "error": None,
+        "tv_failures": 0,  # updates in a row that the TV did not take
         "uploaded_ids": list(saved.get("ids", [])),
         "delete_failures": dict(saved.get("delete_failures", {})),  # ID -> refusals in a row
         "late_ids": [],  # IDs the TV confirmed to an upload that never finished
@@ -79,6 +80,17 @@ async def async_setup_entry(hass, entry):
                 async_dispatcher_send(hass, f"{DOMAIN}_updated")
                 runtime["last_upload_attempt"] = dt_util.utcnow().isoformat()
                 await _upload(hass, runtime, config)
+                if runtime["tv_failures"]:
+                    _LOGGER.warning("The TV takes pictures again, after %d missed updates", runtime["tv_failures"])
+                    runtime["tv_failures"] = 0
+            except tv.FrameError as exc:
+                # A TV that does not answer is normal life, not a bug: one line when
+                # it starts and one when it ends. The status sensor has the details.
+                runtime["error"] = str(exc)
+                runtime["tv_failures"] += 1
+                _LOGGER.log(logging.WARNING if runtime["tv_failures"] == 1 else logging.DEBUG,
+                            "The TV did not take the new picture, the next update tries again: %s", exc)
+                raise
             except Exception as exc:
                 runtime["error"] = str(exc)
                 _LOGGER.exception("Frame Energy rendering/upload failed")
@@ -173,7 +185,7 @@ async def _upload(hass, runtime, config):
     except asyncio.TimeoutError as exc:
         _merge_late(runtime)
         await _save(runtime, config)
-        raise RuntimeError("The TV did not finish the upload in time") from exc
+        raise tv.FrameError("The TV did not finish the upload in time") from exc
     except asyncio.CancelledError:
         _merge_late(runtime)  # for example the automation was restarted
         raise
