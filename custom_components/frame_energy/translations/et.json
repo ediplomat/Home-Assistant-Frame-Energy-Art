@@ -75,6 +75,32 @@
         },
         "data_description": {
           "update_interval": "Vali „Käsitsi“, kui uuendad pilti ainult oma automatiseeringuga (frame_energy.render)."
+        },
+        "sections": {
+          "look": {
+            "name": "Sobita oma pildiga",
+            "description": "Liiguta kuupäeva, väärtuste rida ja ilma ning muuda suurusi ja tooni. Asukoht on protsentides pildist: 0 on vasakul või üleval, 100 paremal või all. Midagi ei lähe pildist välja. Uus pilt saadetakse telerisse mõni sekund pärast „Esita” vajutamist.",
+            "data": {
+              "show_date": "Näita kuupäeva",
+              "date_x": "Kuupäev: vasakule – paremale",
+              "date_y": "Kuupäev: üles – alla",
+              "row_y": "Väärtuste rida: üles – alla",
+              "weather_x": "Ilm: vasakule – paremale",
+              "weather_y": "Ilm: üles – alla",
+              "icon_size": "Ikoonide suurus",
+              "number_size": "Numbrite suurus",
+              "tone": "Teksti toon",
+              "glow": "Kuma teksti taga",
+              "font": "Oma fondifail (tühi = EB Garamond)",
+              "forecast_icons": "Prognoosi pilved",
+              "reset_look": "Taasta algne välimus"
+            },
+            "data_description": {
+              "tone": "Tumedate piltide jaoks vali „Hele tekst”.",
+              "font": ".ttf- või .otf-fail Home Assistantis, näiteks /media/frame_assets/MyFont.ttf",
+              "reset_look": "Kõik selle jaotise seaded lähevad tagasi algseks."
+            }
+          }
         }
       },
       "pair": {
@@ -86,7 +112,8 @@
       "missing_background": "Puhta tausta faili ei ole olemas",
       "same_path": "Loodud pilt ei tohi tausta üle kirjutada",
       "pairing_failed": "Teler ei avanud ühendust. Kontrolli IP-aadressi ja seda, kas teler on sisse lülitatud. Kui teler küsib, vali „Luba“.",
-      "missing_host": "Sisesta teleri IP-aadress"
+      "missing_host": "Sisesta teleri IP-aadress",
+      "missing_font": "Fondifaili ei leitud"
     }
   },
   "selector": {
@@ -98,6 +125,35 @@
         "30": "Iga 30 minuti järel",
         "60": "Iga tunni järel",
         "manual": "Käsitsi (ainult sinu enda automatiseeringuga)"
+      }
+    },
+    "size": {
+      "options": {
+        "small": "Väiksem",
+        "normal": "Tavaline",
+        "large": "Suurem"
+      }
+    },
+    "tone": {
+      "options": {
+        "normal": "Nagu kavandatud",
+        "darker": "Tumedam",
+        "lighter": "Heledam",
+        "light": "Hele tekst (tumedatele piltidele)"
+      }
+    },
+    "glow": {
+      "options": {
+        "none": "Puudub",
+        "soft": "Pehme (soovitatav)",
+        "strong": "Tugev"
+      }
+    },
+    "forecast_icons": {
+      "options": {
+        "brush": "Pintslitõmbed",
+        "brush_dark": "Tumedamad pintslitõmbed",
+        "outline": "Kontuur"
       }
     }
   }

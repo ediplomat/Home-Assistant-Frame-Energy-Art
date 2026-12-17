@@ -22,7 +22,7 @@ BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.
 # without a box, so the forecast no longer looks like a phone widget.
 GLOW = (246, 236, 212)
 GLOW_STRENGTH = 0.3
-PRIMARY_DEPTH = 0.50  # numbers: half as bright as the painting behind them
+PRIMARY_DEPTH = 0.58  # numbers: a little lighter than half the painting behind them
 SECONDARY_DEPTH = 0.70  # labels and monograms: closer to the painting
 UNIT_SCALE = 0.62  # "%" and "kW" next to a number
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
@@ -69,7 +69,13 @@ BUNDLED_SCALE = 1.15
 
 
 @functools.lru_cache(maxsize=None)
-def load_font(size):
+def load_font(size, path=""):
+    """The bundled EB Garamond, or the user's own font file when ``path`` is set."""
+    if path:
+        try:
+            return ImageFont.truetype(str(path), int(size))
+        except OSError:
+            pass  # missing or unreadable: fall back to the bundled font
     if BUNDLED_FONT.is_file():
         return ImageFont.truetype(str(BUNDLED_FONT), int(size * BUNDLED_SCALE))
     candidates = ["/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", "/usr/share/fonts/TTF/DejaVuSerif.ttf", "/usr/share/fonts/dejavu/DejaVuSerif.ttf", "/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf", "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf"]
@@ -115,11 +121,12 @@ WASH = {"cloudy": 120, "partlycloudy": 105, "fog": 95, "windy": 105, "windy-vari
         "snowy": 115, "snowy-rainy": 160, "rainy": 175, "pouring": 200,
         "lightning": 215, "lightning-rainy": 215, "exceptional": 200}
 SUN_WASH = 215
+DARK_WASH = 1.45  # "darker brush" forecast clouds
 SUN = "#bd9148"  # deeper than GOLD: this sun is tiny and must hold against a golden sky
 ICON_SMOOTH = 4  # icons are drawn this many times larger, then reduced: smooth edges
 
 
-def outline_weather(layer, cx, cy, condition, scale=1, alpha=170, paint=None):
+def outline_weather(layer, cx, cy, condition, scale=1, alpha=170, paint=None, style="brush"):
     """Forecast icon made of soft brush strokes, with no outline.
 
     Clouds are a wash on the text layer, so they take the painting's colour
@@ -169,8 +176,15 @@ def outline_weather(layer, cx, cy, condition, scale=1, alpha=170, paint=None):
     cloud_m, sun_m, lines = (m.reduce(k) for m in (cloud_m, sun_m, lines))
     left, top = round(cx)-half, round(cy)-half
     brush=_brush(layer.size).crop((left,top,left+2*half,top+2*half))
-    soft=cloud_m.filter(ImageFilter.GaussianBlur(max(1.2,2.4*scale)))
-    wash=ImageChops.multiply(soft,brush).point(lambda v:v*WASH.get(condition,0)//255)
+    if style=="outline":
+        # A thin line round the cloud and only a light wash inside: clearer on busy pictures.
+        ring=ImageChops.subtract(cloud_m,cloud_m.filter(ImageFilter.MinFilter(2*max(1,round(1.6*scale))+1)))
+        wash=ImageChops.multiply(cloud_m,brush).point(lambda v:v*WASH.get(condition,0)//(3*255))
+        lines=ImageChops.lighter(lines,ring)
+    else:
+        soft=cloud_m.filter(ImageFilter.GaussianBlur(max(1.2,2.4*scale)))
+        strength=DARK_WASH if style=="brush_dark" else 1.0
+        wash=ImageChops.multiply(soft,brush).point(lambda v:min(255,int(v*WASH.get(condition,0)*strength/255)))
     shape=ImageChops.lighter(lines.point(lambda v:v*alpha//255),wash)
     ink=Image.new("RGBA",shape.size,INK)
     ink.putalpha(shape)
@@ -225,13 +239,64 @@ def _strokes(im, strength):
     return ImageChops.subtract(grey,flat,scale=1/strength,offset=128).point(lambda v:min(200,max(70,v)))
 
 
-def render(background, output, snapshot, forecast, now, labels=None, cars=None, show_update_time=False):
+# "Fit to your own picture" settings. The defaults are the look the integration
+# was designed with; each choice only moves or tunes what is already there.
+STYLE_DEFAULTS = {
+    # Where things are, in percent of the picture (0 = left/top, 100 = right/bottom).
+    "date_x": 3.9, "date_y": 18.9, "show_date": True,   # top-left corner of the date
+    "row_y": 6.9,                                       # top of the row of icons and values
+    "weather_x": 88.5, "weather_y": 35.9,               # centre of the temperature
+    "icon_size": "normal",    # small | normal | large: house, battery, sun, car letters
+    "number_size": "normal",  # small | normal | large: kW, %, temperature
+    "tone": "normal",         # normal | darker | lighter | light (light text for dark pictures)
+    "glow": "soft",           # none | soft | strong
+    "font": "",               # empty = bundled EB Garamond, or a path to a .ttf/.otf file
+    "forecast_icons": "brush",  # brush | brush_dark | outline
+}
+SIZES = {"small": 0.85, "normal": 1.0, "large": 1.18}
+ICON_SCALE = 0.85  # house, battery and sun were too tall next to the numbers
+VALUE_SIZE = 40    # kW and %
+TEMP_SIZE = 54     # current temperature
+# Size of each block around its anchor, so a moved block always stays inside the picture.
+ROW_EXTENT = (75, 320)          # top and bottom of the row, at the default place
+WEATHER_EXTENT = (-195, 205, -40, 255)  # left, right, top, bottom from the temperature centre
+DATE_EXTENT = (485, 75)         # width, height incl. the optional update time above it
+TONES = {"normal": (PRIMARY_DEPTH, SECONDARY_DEPTH), "darker": (0.36, 0.56), "lighter": (0.62, 0.80), "light": (0.32, 0.50)}
+GLOWS = {"none": 0.0, "soft": GLOW_STRENGTH, "strong": 0.55}
+SHADOW = (24, 21, 16)  # behind light text on a dark picture
+
+
+def render(background, output, snapshot, forecast, now, labels=None, cars=None, show_update_time=False, style=None):
     """``cars`` lists the enabled car keys ("tesla", "hyundai"); None means both.
 
     An empty ``background`` uses the built-in painting. ``show_update_time``
     adds a small "Updated HH:MM" under the date (off by default: the picture
     should look like a painting, not a screen).
     """
+    st={**STYLE_DEFAULTS,**{k:v for k,v in (style or {}).items() if v not in (None,"")}}
+    if style and style.get("font"):
+        st["font"]=style["font"]
+    font_path=st["font"]
+    def F(size):
+        return load_font(int(size),font_path)
+    def clamp(v,lo,hi):
+        return max(lo,min(hi,v))
+    def pct(key):
+        try:
+            return float(st[key])
+        except (TypeError,ValueError):
+            return float(STYLE_DEFAULTS[key])
+    row_dy=clamp(round(pct("row_y")*10.8)-ROW_EXTENT[0],-ROW_EXTENT[0]+8,1072-ROW_EXTENT[1])
+    wx=clamp(round(pct("weather_x")*19.2),8-WEATHER_EXTENT[0],1912-WEATHER_EXTENT[1])
+    wy=clamp(round(pct("weather_y")*10.8),8-WEATHER_EXTENT[2],1072-WEATHER_EXTENT[3])
+    def RY(y):  # y of the row of values
+        return y+row_dy
+    def WX(x):  # x of the weather block (designed around a temperature centre at 1700)
+        return x-1700+wx
+    def WY(y):
+        return y-388+wy
+    isz=ICON_SCALE*SIZES.get(st["icon_size"],1.0)
+    nsz=SIZES.get(st["number_size"],1.0)
     labels = {**LABEL_DEFAULTS, **{k: v for k, v in (labels or {}).items() if v}}
     enabled = [car for car in CARS if cars is None or car[0] in cars]
     with Image.open(background or BUILTIN_BACKGROUND) as source:
@@ -242,48 +307,60 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     td = ImageDraw.Draw(layer)
     def text(x,y,value,size=26,anchor="mm",fill=INK,max_width=None):
         size=int(size)
-        while max_width and size>16 and td.textbbox((0,0),str(value),font=load_font(size))[2]>max_width:
+        while max_width and size>16 and td.textbbox((0,0),str(value),font=F(size))[2]>max_width:
             size-=1
-        td.text((x,y),str(value),font=load_font(size),fill=fill,anchor=anchor)
+        td.text((x,y),str(value),font=F(size),fill=fill,anchor=anchor)
     def value_with_unit(x,y,number,unit,size):
         """The number leads; its unit is smaller and lighter, on the same baseline."""
+        size=int(size)
         usize=int(size*UNIT_SCALE)
-        nw=td.textlength(number,font=load_font(size))
-        uw=td.textlength(unit,font=load_font(usize))
-        left=x-(nw+uw)/2
-        base=y+td.textbbox((0,0),"0",font=load_font(size),anchor="lm")[3]
-        td.text((left,base),number,font=load_font(size),fill=INK,anchor="ls")
-        td.text((left+nw,base),unit,font=load_font(usize),fill=LABEL,anchor="ls")
-    text(75,204,f"{now:%A}, {now.day} {now:%B %Y}",29,"lt",max_width=485)
-    if show_update_time:
-        text(75,152,f"Updated {now:%H:%M}",22,"lt",fill=QUIET)  # above the date: clear sky, away from the trees
+        nw=td.textlength(number,font=F(size))
+        uw=td.textlength(unit,font=F(usize))
+        start=x-(nw+uw)/2
+        base=y+td.textbbox((0,0),"0",font=F(size),anchor="lm")[3]
+        td.text((start,base),number,font=F(size),fill=INK,anchor="ls")
+        td.text((start+nw,base),unit,font=F(usize),fill=LABEL,anchor="ls")
+    if st["show_date"] not in (False,"false","off"):
+        # Between the numbers and the labels in tone, so it belongs to the picture like they do.
+        dx=clamp(round(pct("date_x")*19.2),8,1912-DATE_EXTENT[0])
+        dy=clamp(round(pct("date_y")*10.8),8+DATE_EXTENT[1]-40,1072-40)
+        text(dx,dy,f"{now:%A}, {now.day} {now:%B %Y}",27,"lt",fill=QUIET,max_width=DATE_EXTENT[0])
+        if show_update_time:
+            text(dx,dy-52,f"Updated {now:%H:%M}",22,"lt",fill=QUIET)  # above the date
     names=[("Solar generation","solar"),("Home consumption","home"),("Home battery","battery")]
     names+=[(labels[f"{prefix}_name"],key) for key,prefix,_ in enabled]
     xs=column_positions(len(names))
     columns=[(x,label,key) for x,(label,key) in zip(xs,names)]
     sx,hx,bx=xs[:3]
     # Simple icons are drawn by code so their meaning never changes with data.
-    draw_weather(d,sx,110,"sunny",1.15)
-    td.line([(hx-32,113),(hx,84),(hx+32,113)],fill=LABEL,width=4,joint="curve")
-    td.line([(hx-23,106),(hx-23,147),(hx+23,147),(hx+23,106)],fill=LABEL,width=4,joint="curve")
-    td.line([(hx-7,147),(hx-7,125),(hx+7,125),(hx+7,147)],fill=LABEL,width=3)
-    td.rounded_rectangle((bx-20,82,bx+20,147),radius=4,outline=LABEL,width=4)
-    td.rectangle((bx-7,75,bx+7,81),fill=LABEL)
+    k=isz
+    cy=RY(114)  # middle of the icons
+    def P(x,y):  # a point of an icon drawn around (x, cy), scaled
+        return (x[0]+x[1]*k, cy+y*k)
+    lw=max(2,round(4*k))
+    draw_weather(d,sx,cy,"sunny",1.15*k)
+    td.line([P((hx,-30),-2),P((hx,0),-28),P((hx,30),-2)],fill=LABEL,width=lw,joint="curve")
+    td.line([P((hx,-21),-8),P((hx,-21),26),P((hx,21),26),P((hx,21),-8)],fill=LABEL,width=lw,joint="curve")
+    td.line([P((hx,-6),26),P((hx,-6),8),P((hx,6),8),P((hx,6),26)],fill=LABEL,width=max(2,round(3*k)))
+    # The battery is a little shorter than before, so it does not look stretched.
+    td.rounded_rectangle((*P((bx,-18),-24),*P((bx,18),28)),radius=max(2,round(4*k)),outline=LABEL,width=lw)
+    td.rectangle((*P((bx,-6),-30),*P((bx,6),-25)),fill=LABEL)
     b=numeric(snapshot,"battery")
     if b is not None:
-        d.rectangle((bx-14,141-int(53*b/100),bx+14,141),fill=GREEN)
+        top=cy+(22-int(40*b/100))*k
+        d.rectangle((bx-12*k,top,bx+12*k,cy+22*k),fill=GREEN)
     # Monograms instead of brand logos: recognisable, but the picture stays a painting.
     for x,(key,prefix,size) in zip(xs[3:],enabled):
-        text(x,114,labels[f"{prefix}_letter"][:2],58,fill=LABEL)
+        text(x,RY(114),labels[f"{prefix}_letter"][:2],58*isz,fill=LABEL)
     for index,(x,label,key) in enumerate(columns):
         value=numeric(snapshot,key,power=key in ("solar","home"))
         if value is None:
-            text(x,207,"—",48)
+            text(x,RY(207),"—",VALUE_SIZE*nsz)
         elif key in ("solar","home"):
-            value_with_unit(x,207,f"{value:.2f}"," kW",48)
+            value_with_unit(x,RY(207),f"{value:.2f}"," kW",VALUE_SIZE*nsz)
         else:
-            value_with_unit(x,207,f"{value:.0f}","%",48)
-        text(x,262,label,24,fill=LABEL,max_width=column_width(x))
+            value_with_unit(x,RY(207),f"{value:.0f}","%",VALUE_SIZE*nsz)
+        text(x,RY(262),label,24,fill=LABEL,max_width=column_width(x))
     charge=numeric(snapshot,"battery_charge",True)
     discharge=numeric(snapshot,"battery_discharge",True)
     if charge is None or discharge is None:
@@ -294,23 +371,24 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         detail=f"Discharging · {power_text(discharge)}"
     else:
         detail="Idle"
-    text(bx,300,detail,22,fill=LABEL,max_width=245)
+    text(bx,RY(300),detail,22,fill=LABEL,max_width=245)
     for x,(key,_,_) in zip(xs[3:],enabled):
         p=numeric(snapshot,f"{key}_power",True)
-        text(x,304,"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),21,fill=LABEL,max_width=column_width(x))
+        text(x,RY(304),"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),21,fill=LABEL,max_width=column_width(x))
     weather=snapshot.get("weather") or {}
     attrs=weather.get("attributes",{})
     condition=weather.get("state","")
     temp=finite(attrs.get("temperature"))
     unit=attrs.get("temperature_unit", "")
     temp_text="—" if temp is None else f"{temp:.0f}"
-    text(1700,388,temp_text,64)
+    tsize=int(TEMP_SIZE*nsz)
+    text(WX(1700),WY(388),temp_text,tsize)
     if temp is not None:
         # Degree sign and unit as one small raised mark, so the ring is not as heavy as the digits.
-        right=td.textbbox((1700,388),temp_text,font=load_font(64),anchor="mm")[2]
-        text(right+4,366,"°"+unit.lstrip("°"),26,anchor="lm")
-    text(1712,458,WEATHER_NAMES.get(condition,"Weather unavailable"),26,max_width=340)
-    text(1712,492,labels["location_name"],21,fill=LABEL,max_width=340)
+        box=td.textbbox((WX(1700),WY(388)),temp_text,font=F(tsize),anchor="mm")
+        text(box[2]+4,box[1]+4,"°"+unit.lstrip("°"),24,anchor="lm")
+    text(WX(1712),WY(458),WEATHER_NAMES.get(condition,"Weather unavailable"),26,max_width=340)
+    text(WX(1712),WY(492),labels["location_name"],21,fill=LABEL,max_width=340)
     future=[]
     today=now.date()
     for item in forecast:
@@ -323,29 +401,37 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         except (KeyError, ValueError, TypeError):
             continue
     future.sort(key=lambda item:item[0])
-    for i,x in enumerate((1560,1660,1760,1860)):
+    # The next day always comes first, read from left to right, on either side.
+    for i,x in enumerate(sorted(WX(x) for x in (1560,1660,1760,1860))):
         if i<len(future):
             stamp,item=future[i]
-            text(x,535,stamp.strftime("%a"),21)
-            if not outline_weather(layer,x,573,item.get("condition",""),.55,paint=im):
-                text(x,573,"—",24)
+            text(x,WY(535),stamp.strftime("%a"),21)
+            if not outline_weather(layer,x,WY(573),item.get("condition",""),.55,paint=im,style=st["forecast_icons"]):
+                text(x,WY(573),"—",24)
             high=finite(item.get("temperature"))
-            text(x,622,"—" if high is None else f"{high:.0f}°",24)
+            text(x,WY(622),"—" if high is None else f"{high:.0f}°",24)
         else:
-            text(x,575,"—",24)
+            text(x,WY(575),"—",24)
     tint=im.filter(ImageFilter.GaussianBlur(28))  # before the glow, so the glow does not tint the letters
     strokes=_strokes(im,LETTER_TEXTURE) if LETTER_TEXTURE else None
     # Glow: the text shapes, widened and blurred, in warm paper colour under the text.
     alpha=layer.getchannel("A").filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(7))
-    alpha=alpha.point(lambda v:int(v*GLOW_STRENGTH))
-    im.paste(Image.new("RGB",im.size,GLOW),(0,0),alpha)
-    # Colour from the painting: blur it, then darken by the depth of each letter.
+    light=st["tone"]=="light"
+    glow=GLOWS.get(st["glow"],GLOW_STRENGTH)
+    alpha=alpha.point(lambda v:int(v*glow))
+    im.paste(Image.new("RGB",im.size,SHADOW if light else GLOW),(0,0),alpha)
+    # Colour from the painting: blur it, then darken by the depth of each letter
+    # (light text on a dark picture: lighten it the same way instead).
+    primary,secondary=TONES.get(st["tone"],TONES["normal"])
     lo,hi=_lum(INK),_lum(LABEL)
     def depth(v):
         t=min(1.0,max(0.0,(v-lo)/(hi-lo))) if hi!=lo else 0.0
-        return int(255*(PRIMARY_DEPTH+t*(SECONDARY_DEPTH-PRIMARY_DEPTH)))
+        return int(255*(primary+t*(secondary-primary)))
     k=layer.convert("RGB").convert("L").point(depth)
-    painted=ImageChops.multiply(tint,Image.merge("RGB",(k,k,k)))
+    if light:
+        painted=ImageOps.invert(ImageChops.multiply(ImageOps.invert(tint),Image.merge("RGB",(k,k,k))))
+    else:
+        painted=ImageChops.multiply(tint,Image.merge("RGB",(k,k,k)))
     if strokes is not None:
         # The letters get the relief of the paint under them, as if painted on the same canvas.
         painted=ImageChops.multiply(painted,Image.merge("RGB",(strokes,)*3)).point(lambda v:min(255,v*2))

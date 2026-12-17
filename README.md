@@ -143,6 +143,28 @@ Missing or wrong values show a dash instead of breaking the picture. Values
 are shown as Home Assistant has them; the integration does not check how
 fresh they are.
 
+## Fit it to your own picture
+
+The built-in painting is laid out for its own sky. Your picture may have a
+tree, a face or a busy corner just where the numbers sit. Open **Configure**
+on the integration and the section **Fit to your picture**:
+
+- **Date:** move it left–right and up–down, or switch it off.
+- **Row of values:** move it up or down.
+- **Weather:** move the temperature and the forecast left–right and up–down.
+- **Size of the icons** and **size of the numbers:** smaller, normal or larger.
+- **Tone of the text:** as designed, darker, lighter, or **light text** for
+  dark pictures.
+- **Glow behind the text:** none, soft or strong.
+- **Your own font file:** a `.ttf` or `.otf` file in Home Assistant, for
+  example `/media/frame_assets/MyFont.ttf`.
+- **Forecast clouds:** brush strokes, darker brush strokes or an outline.
+
+Positions are in percent of the picture: 0 is left or top, 100 is right or
+bottom. Nothing can leave the picture. Press **Submit** and the new picture is
+on the TV a few seconds later (with **Manual** updates, run
+`frame_energy.render`). **Restore the original look** puts everything back.
+
 ## Automatic updates
 
 The picture updates by itself every 15 minutes, and one minute after Home

@@ -75,6 +75,32 @@
         },
         "data_description": {
           "update_interval": "Choose Manual if you update the picture only with your own automation (frame_energy.render)."
+        },
+        "sections": {
+          "look": {
+            "name": "Fit to your picture",
+            "description": "Move the date, the row of values and the weather, and change sizes and tone. Positions are in percent of the picture: 0 is left or top, 100 is right or bottom. Nothing can leave the picture. A new picture is sent a few seconds after you press Submit.",
+            "data": {
+              "show_date": "Show the date",
+              "date_x": "Date: left – right",
+              "date_y": "Date: top – bottom",
+              "row_y": "Row of values: top – bottom",
+              "weather_x": "Weather: left – right",
+              "weather_y": "Weather: top – bottom",
+              "icon_size": "Size of the icons",
+              "number_size": "Size of the numbers",
+              "tone": "Tone of the text",
+              "glow": "Glow behind the text",
+              "font": "Your own font file (leave empty for EB Garamond)",
+              "forecast_icons": "Forecast clouds",
+              "reset_look": "Restore the original look"
+            },
+            "data_description": {
+              "tone": "Choose Light text for dark pictures.",
+              "font": "A .ttf or .otf file in Home Assistant, for example /media/frame_assets/MyFont.ttf",
+              "reset_look": "Puts every setting in this section back as it was designed."
+            }
+          }
         }
       },
       "pair": {
@@ -86,7 +112,8 @@
       "missing_background": "The clean background file does not exist",
       "same_path": "Output must not overwrite the background",
       "pairing_failed": "The TV did not open the connection. Check the IP address and that the TV is on. If the TV asks, choose Allow.",
-      "missing_host": "Enter the IP address of the TV"
+      "missing_host": "Enter the IP address of the TV",
+      "missing_font": "The font file does not exist"
     }
   },
   "selector": {
@@ -98,6 +125,35 @@
         "30": "Every 30 minutes",
         "60": "Every hour",
         "manual": "Manual (only with your own automation)"
+      }
+    },
+    "size": {
+      "options": {
+        "small": "Smaller",
+        "normal": "Normal",
+        "large": "Larger"
+      }
+    },
+    "tone": {
+      "options": {
+        "normal": "As designed",
+        "darker": "Darker",
+        "lighter": "Lighter",
+        "light": "Light text (for dark pictures)"
+      }
+    },
+    "glow": {
+      "options": {
+        "none": "None",
+        "soft": "Soft (recommended)",
+        "strong": "Strong"
+      }
+    },
+    "forecast_icons": {
+      "options": {
+        "brush": "Brush strokes",
+        "brush_dark": "Darker brush strokes",
+        "outline": "Outline"
       }
     }
   }

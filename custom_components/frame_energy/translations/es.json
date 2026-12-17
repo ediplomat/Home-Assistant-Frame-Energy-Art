@@ -75,6 +75,32 @@
         },
         "data_description": {
           "update_interval": "Elige «Manual» si solo actualizas la imagen con tu propia automatización (frame_energy.render)."
+        },
+        "sections": {
+          "look": {
+            "name": "Ajustar a tu imagen",
+            "description": "Mueve la fecha, la fila de valores y el tiempo, y cambia tamaños y tono. Las posiciones son porcentajes de la imagen: 0 es izquierda o arriba, 100 derecha o abajo. Nada puede salirse de la imagen. Una imagen nueva llega al televisor unos segundos después de pulsar «Enviar».",
+            "data": {
+              "show_date": "Mostrar la fecha",
+              "date_x": "Fecha: izquierda – derecha",
+              "date_y": "Fecha: arriba – abajo",
+              "row_y": "Fila de valores: arriba – abajo",
+              "weather_x": "Tiempo: izquierda – derecha",
+              "weather_y": "Tiempo: arriba – abajo",
+              "icon_size": "Tamaño de los iconos",
+              "number_size": "Tamaño de los números",
+              "tone": "Tono del texto",
+              "glow": "Halo detrás del texto",
+              "font": "Tu propio archivo de fuente (vacío = EB Garamond)",
+              "forecast_icons": "Nubes del pronóstico",
+              "reset_look": "Restaurar el aspecto original"
+            },
+            "data_description": {
+              "tone": "Para imágenes oscuras, elige «Texto claro».",
+              "font": "Un archivo .ttf u .otf en Home Assistant, por ejemplo /media/frame_assets/MyFont.ttf",
+              "reset_look": "Devuelve todos los ajustes de esta sección a su diseño original."
+            }
+          }
         }
       },
       "pair": {
@@ -86,7 +112,8 @@
       "missing_background": "El archivo del fondo limpio no existe",
       "same_path": "La imagen generada no debe sobrescribir el fondo",
       "pairing_failed": "El televisor no abrió la conexión. Comprueba la dirección IP y que el televisor esté encendido. Si el televisor lo pide, elige «Permitir».",
-      "missing_host": "Introduce la dirección IP del televisor"
+      "missing_host": "Introduce la dirección IP del televisor",
+      "missing_font": "El archivo de fuente no existe"
     }
   },
   "selector": {
@@ -98,6 +125,35 @@
         "30": "Cada 30 minutos",
         "60": "Cada hora",
         "manual": "Manual (solo con tu propia automatización)"
+      }
+    },
+    "size": {
+      "options": {
+        "small": "Más pequeño",
+        "normal": "Normal",
+        "large": "Más grande"
+      }
+    },
+    "tone": {
+      "options": {
+        "normal": "Como se diseñó",
+        "darker": "Más oscuro",
+        "lighter": "Más claro",
+        "light": "Texto claro (imágenes oscuras)"
+      }
+    },
+    "glow": {
+      "options": {
+        "none": "Ninguno",
+        "soft": "Suave (recomendado)",
+        "strong": "Fuerte"
+      }
+    },
+    "forecast_icons": {
+      "options": {
+        "brush": "Pinceladas",
+        "brush_dark": "Pinceladas más oscuras",
+        "outline": "Contorno"
       }
     }
   }

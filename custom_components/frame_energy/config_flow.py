@@ -5,12 +5,14 @@ from pathlib import Path
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig, SelectSelectorMode
+from homeassistant.data_entry_flow import section
+from homeassistant.helpers.selector import (NumberSelector, NumberSelectorConfig, NumberSelectorMode, SelectSelector,
+                                            SelectSelectorConfig, SelectSelectorMode)
 
 from . import tv
 from .const import (CONF_SHOW_UPDATE_TIME, CONF_TV_HOST, CONF_TV_TOKEN, CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL,
                     DEFAULTS, DOMAIN, OPTIONAL_KEYS, UPDATE_INTERVALS)
-from .render import LABEL_DEFAULTS
+from .render import LABEL_DEFAULTS, STYLE_DEFAULTS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +35,42 @@ def _schema(current: dict) -> vol.Schema:
     return vol.Schema(fields)
 
 
+LOOK = "look"  # the collapsed section with the "fit to your picture" settings
+POSITIONS = ("date_x", "date_y", "row_y", "weather_x", "weather_y")
+CHOICES = {
+    "icon_size": ("small", "normal", "large"),
+    "number_size": ("small", "normal", "large"),
+    "tone": ("normal", "darker", "lighter", "light"),
+    "glow": ("none", "soft", "strong"),
+    "forecast_icons": ("brush", "brush_dark", "outline"),
+}
+TRANSLATION = {"icon_size": "size", "number_size": "size"}  # both sizes share one set of labels
+
+
+def _look_schema(current: dict) -> vol.Schema:
+    look = {**STYLE_DEFAULTS, **{k: current[k] for k in STYLE_DEFAULTS if k in current}}
+    fields = {vol.Optional("show_date", default=bool(look["show_date"])): bool}
+    for key in POSITIONS:
+        fields[vol.Optional(key, default=float(look[key]))] = NumberSelector(NumberSelectorConfig(
+            min=0, max=100, step=0.5, mode=NumberSelectorMode.SLIDER, unit_of_measurement="%"))
+    for key, options in CHOICES.items():
+        value = look[key] if look[key] in options else STYLE_DEFAULTS[key]
+        fields[vol.Optional(key, default=value)] = SelectSelector(SelectSelectorConfig(
+            options=list(options), mode=SelectSelectorMode.DROPDOWN, translation_key=TRANSLATION.get(key, key)))
+    fields[vol.Optional("font", description={"suggested_value": look["font"]})] = str
+    fields[vol.Optional("reset_look", default=False)] = bool
+    return vol.Schema(fields)
+
+
+def _look_from(user_input: dict) -> dict:
+    """Flatten the section into options; "restore" puts the designed look back."""
+    look = dict(user_input.pop(LOOK, None) or {})
+    if look.pop("reset_look", False):
+        return dict(STYLE_DEFAULTS)
+    look["font"] = (look.get("font") or "").strip()
+    return {k: look.get(k, STYLE_DEFAULTS[k]) for k in STYLE_DEFAULTS}
+
+
 def _with_optional(user_input: dict) -> dict:
     """A cleared optional field is missing from the form result: store it as empty."""
     return {**user_input, **{key: user_input.get(key, "").strip() for key in OPTIONAL_KEYS}}
@@ -49,6 +87,12 @@ async def _validate(hass, config: dict) -> dict:
     elif background == config["output_path"]:
         errors["output_path"] = "same_path"
     return errors
+
+
+async def _validate_font(hass, font: str) -> dict:
+    if font and not await hass.async_add_executor_job(Path(font).is_file):
+        return {"base": "missing_font"}
+    return {}
 
 
 class FrameEnergyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -104,8 +148,10 @@ class FrameEnergyOptionsFlow(config_entries.OptionsFlow):
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = {}
         if user_input is not None:
-            options = {**_with_optional(user_input), CONF_TV_HOST: user_input.get(CONF_TV_HOST, "").strip()}
-            errors = await _validate(self.hass, options)
+            user_input = dict(user_input)
+            look = _look_from(user_input)
+            options = {**_with_optional(user_input), **look, CONF_TV_HOST: user_input.get(CONF_TV_HOST, "").strip()}
+            errors = await _validate(self.hass, options) or await _validate_font(self.hass, look["font"])
             if not options[CONF_TV_HOST]:
                 errors[CONF_TV_HOST] = "missing_host"
             if not errors:
@@ -114,7 +160,10 @@ class FrameEnergyOptionsFlow(config_entries.OptionsFlow):
                     return await self.async_step_pair()
                 options[CONF_TV_TOKEN] = current.get(CONF_TV_TOKEN)
                 return self.async_create_entry(title="", data=options)
-        return self.async_show_form(step_id="init", data_schema=_schema(_with_optional(user_input) if user_input else current), errors=errors)
+        shown = {**current, **options} if user_input is not None else current
+        schema = _schema(_with_optional(shown) if user_input is not None else current).extend(
+            {vol.Required(LOOK): section(_look_schema(shown), {"collapsed": True})})
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
     async def async_step_pair(self, user_input=None):
         errors = {}

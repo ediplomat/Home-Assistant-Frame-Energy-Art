@@ -5,6 +5,15 @@ on 11 and 12 October 2026.
 
 ## 1.5.0 (not released yet)
 
+### New
+
+- **Fit to your picture** in Configure: move the date, the row of values and
+  the weather with sliders, or switch the date off. Choose the size of the
+  icons and the numbers, the tone of the text (including light text for dark
+  pictures), the glow, your own font and the style of the forecast clouds.
+  Nothing can leave the picture, and **Restore the original look** puts it
+  all back. The new picture reaches the TV a few seconds after you save.
+
 ### Fixed
 
 - The picture reaches the TV more often. Sometimes the TV accepts the
@@ -21,6 +30,11 @@ on 11 and 12 October 2026.
 
 ### Changed
 
+- The house, battery and sun icons and the car letters are smaller, and the
+  battery is less tall, so they no longer look stretched.
+- The numbers (kW, %, temperature) are smaller and a little lighter.
+- The date has a quieter tone, between the numbers and the labels, so it no
+  longer looks like a different font.
 - The painting's brush strokes show lightly inside the letters, as if the
   text were painted on the same canvas.
 - HACS installs from the repository, not from the release zip. Nothing

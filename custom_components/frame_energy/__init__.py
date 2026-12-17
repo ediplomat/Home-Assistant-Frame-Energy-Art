@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 
 import voluptuous as vol
-from homeassistant.core import ServiceCall, SupportsResponse, callback
+from homeassistant.core import CoreState, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -15,8 +15,9 @@ from homeassistant.util import dt as dt_util
 
 from . import schedule, tv
 from .const import (CONF_SHOW_UPDATE_TIME, CONF_TV_HOST, CONF_TV_TOKEN, CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL,
-                    DOMAIN, ENTITY_DEFAULTS, MAX_DELETE_FAILURES, SCHEDULE_SECOND, STARTUP_DELAY, STORAGE_VERSION)
-from .render import LABEL_DEFAULTS, render
+                    DOMAIN, ENTITY_DEFAULTS, MAX_DELETE_FAILURES, OPTIONS_DELAY, SCHEDULE_SECOND, STARTUP_DELAY,
+                    STORAGE_VERSION)
+from .render import LABEL_DEFAULTS, STYLE_DEFAULTS, render
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,8 +74,9 @@ async def async_setup_entry(hass, entry):
             try:
                 labels = {key: config.get(key) for key in LABEL_DEFAULTS}
                 cars = [key for key in ("tesla", "hyundai") if config.get(key)]  # empty field = no such car
+                style = {key: config[key] for key in STYLE_DEFAULTS if key in config}
                 await hass.async_add_executor_job(render, config.get("background_path"), config["output_path"], snapshot, forecast,
-                                                  now, labels, cars, bool(config.get(CONF_SHOW_UPDATE_TIME)))
+                                                  now, labels, cars, bool(config.get(CONF_SHOW_UPDATE_TIME)), style)
                 runtime["last_generated"] = dt_util.utcnow()
                 runtime["error"] = None
                 async_dispatcher_send(hass, f"{DOMAIN}_updated")
@@ -165,7 +167,10 @@ async def async_setup_entry(hass, entry):
 
         entry.async_on_unload(async_track_time_change(
             hass, start_update, minute=schedule.schedule_minutes(minutes), second=SCHEDULE_SECOND))
-        entry.async_on_unload(async_call_later(hass, STARTUP_DELAY, start_update))
+        # After a restart the sensors need a minute; after Configure they are ready, and
+        # a quick new picture shows the change (for example a moved date) on the TV.
+        first = STARTUP_DELAY if hass.state is not CoreState.running else OPTIONS_DELAY
+        entry.async_on_unload(async_call_later(hass, first, start_update))
     return True
 
 

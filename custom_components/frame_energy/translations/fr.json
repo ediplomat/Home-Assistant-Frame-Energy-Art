@@ -75,6 +75,32 @@
         },
         "data_description": {
           "update_interval": "Choisissez « Manuel » si vous ne mettez l'image à jour qu'avec votre propre automatisation (frame_energy.render)."
+        },
+        "sections": {
+          "look": {
+            "name": "Adapter à votre image",
+            "description": "Déplacez la date, la ligne des valeurs et la météo, et changez les tailles et le ton. Les positions sont en pourcentage de l’image : 0 à gauche ou en haut, 100 à droite ou en bas. Rien ne peut sortir de l’image. Une nouvelle image part vers le téléviseur quelques secondes après « Valider ».",
+            "data": {
+              "show_date": "Afficher la date",
+              "date_x": "Date : gauche – droite",
+              "date_y": "Date : haut – bas",
+              "row_y": "Ligne des valeurs : haut – bas",
+              "weather_x": "Météo : gauche – droite",
+              "weather_y": "Météo : haut – bas",
+              "icon_size": "Taille des icônes",
+              "number_size": "Taille des chiffres",
+              "tone": "Ton du texte",
+              "glow": "Halo derrière le texte",
+              "font": "Votre propre fichier de police (vide = EB Garamond)",
+              "forecast_icons": "Nuages des prévisions",
+              "reset_look": "Rétablir l’aspect d’origine"
+            },
+            "data_description": {
+              "tone": "Pour les images sombres, choisissez « Texte clair ».",
+              "font": "Un fichier .ttf ou .otf dans Home Assistant, par exemple /media/frame_assets/MyFont.ttf",
+              "reset_look": "Remet tous les réglages de cette section comme à l’origine."
+            }
+          }
         }
       },
       "pair": {
@@ -86,7 +112,8 @@
       "missing_background": "Le fichier d'arrière-plan vierge n'existe pas",
       "same_path": "Le fichier généré ne doit pas écraser l'arrière-plan",
       "pairing_failed": "Le téléviseur n'a pas ouvert la connexion. Vérifiez l'adresse IP et que le téléviseur est allumé. Si le téléviseur vous le demande, choisissez « Autoriser ».",
-      "missing_host": "Saisissez l'adresse IP du téléviseur"
+      "missing_host": "Saisissez l'adresse IP du téléviseur",
+      "missing_font": "Le fichier de police n’existe pas"
     }
   },
   "selector": {
@@ -98,6 +125,35 @@
         "30": "Toutes les 30 minutes",
         "60": "Toutes les heures",
         "manual": "Manuel (uniquement avec votre propre automatisation)"
+      }
+    },
+    "size": {
+      "options": {
+        "small": "Plus petite",
+        "normal": "Normale",
+        "large": "Plus grande"
+      }
+    },
+    "tone": {
+      "options": {
+        "normal": "Comme prévu",
+        "darker": "Plus foncé",
+        "lighter": "Plus clair",
+        "light": "Texte clair (images sombres)"
+      }
+    },
+    "glow": {
+      "options": {
+        "none": "Aucun",
+        "soft": "Doux (recommandé)",
+        "strong": "Fort"
+      }
+    },
+    "forecast_icons": {
+      "options": {
+        "brush": "Coups de pinceau",
+        "brush_dark": "Coups de pinceau plus foncés",
+        "outline": "Contour"
       }
     }
   }

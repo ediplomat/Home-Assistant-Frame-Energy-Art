@@ -75,6 +75,32 @@
         },
         "data_description": {
           "update_interval": "Wähle „Manuell“, wenn du das Bild nur mit deiner eigenen Automatisierung aktualisierst (frame_energy.render)."
+        },
+        "sections": {
+          "look": {
+            "name": "An dein Bild anpassen",
+            "description": "Verschiebe das Datum, die Zeile mit den Werten und das Wetter und ändere Größen und Farbton. Positionen sind Prozent des Bildes: 0 ist links oder oben, 100 rechts oder unten. Nichts kann das Bild verlassen. Ein neues Bild geht wenige Sekunden nach „Absenden“ an den Fernseher.",
+            "data": {
+              "show_date": "Datum anzeigen",
+              "date_x": "Datum: links – rechts",
+              "date_y": "Datum: oben – unten",
+              "row_y": "Zeile mit Werten: oben – unten",
+              "weather_x": "Wetter: links – rechts",
+              "weather_y": "Wetter: oben – unten",
+              "icon_size": "Größe der Symbole",
+              "number_size": "Größe der Zahlen",
+              "tone": "Farbton des Textes",
+              "glow": "Schein hinter dem Text",
+              "font": "Eigene Schriftdatei (leer = EB Garamond)",
+              "forecast_icons": "Wolken in der Vorhersage",
+              "reset_look": "Ursprüngliches Aussehen wiederherstellen"
+            },
+            "data_description": {
+              "tone": "Für dunkle Bilder „Heller Text“ wählen.",
+              "font": "Eine .ttf- oder .otf-Datei in Home Assistant, zum Beispiel /media/frame_assets/MyFont.ttf",
+              "reset_look": "Setzt alle Einstellungen in diesem Abschnitt auf den ursprünglichen Entwurf zurück."
+            }
+          }
         }
       },
       "pair": {
@@ -86,7 +112,8 @@
       "missing_background": "Die Datei mit dem sauberen Hintergrund existiert nicht",
       "same_path": "Die Ausgabe darf den Hintergrund nicht überschreiben",
       "pairing_failed": "Der Fernseher hat die Verbindung nicht geöffnet. Prüfe die IP-Adresse und ob der Fernseher eingeschaltet ist. Wenn der Fernseher nachfragt, wähle „Zulassen“.",
-      "missing_host": "Gib die IP-Adresse des Fernsehers ein"
+      "missing_host": "Gib die IP-Adresse des Fernsehers ein",
+      "missing_font": "Die Schriftdatei existiert nicht"
     }
   },
   "selector": {
@@ -98,6 +125,35 @@
         "30": "Alle 30 Minuten",
         "60": "Jede Stunde",
         "manual": "Manuell (nur mit deiner eigenen Automatisierung)"
+      }
+    },
+    "size": {
+      "options": {
+        "small": "Kleiner",
+        "normal": "Normal",
+        "large": "Größer"
+      }
+    },
+    "tone": {
+      "options": {
+        "normal": "Wie entworfen",
+        "darker": "Dunkler",
+        "lighter": "Heller",
+        "light": "Heller Text (für dunkle Bilder)"
+      }
+    },
+    "glow": {
+      "options": {
+        "none": "Keiner",
+        "soft": "Weich (empfohlen)",
+        "strong": "Stark"
+      }
+    },
+    "forecast_icons": {
+      "options": {
+        "brush": "Pinselstriche",
+        "brush_dark": "Dunklere Pinselstriche",
+        "outline": "Umriss"
       }
     }
   }

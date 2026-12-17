@@ -75,6 +75,32 @@
         },
         "data_description": {
           "update_interval": "Wybierz „Ręcznie”, jeśli obraz aktualizujesz tylko własną automatyzacją (frame_energy.render)."
+        },
+        "sections": {
+          "look": {
+            "name": "Dopasuj do swojego obrazu",
+            "description": "Przesuwaj datę, wiersz z wartościami i pogodę oraz zmieniaj rozmiary i ton. Położenie podaje się w procentach obrazu: 0 to lewa strona lub góra, 100 prawa strona lub dół. Nic nie wyjdzie poza obraz. Nowy obraz trafia do telewizora kilka sekund po naciśnięciu „Zatwierdź”.",
+            "data": {
+              "show_date": "Pokazuj datę",
+              "date_x": "Data: w lewo – w prawo",
+              "date_y": "Data: w górę – w dół",
+              "row_y": "Wiersz z wartościami: w górę – w dół",
+              "weather_x": "Pogoda: w lewo – w prawo",
+              "weather_y": "Pogoda: w górę – w dół",
+              "icon_size": "Rozmiar ikon",
+              "number_size": "Rozmiar liczb",
+              "tone": "Ton tekstu",
+              "glow": "Poświata za tekstem",
+              "font": "Własny plik czcionki (puste = EB Garamond)",
+              "forecast_icons": "Chmury w prognozie",
+              "reset_look": "Przywróć pierwotny wygląd"
+            },
+            "data_description": {
+              "tone": "Dla ciemnych obrazów wybierz „Jasny tekst”.",
+              "font": "Plik .ttf lub .otf w Home Assistant, na przykład /media/frame_assets/MyFont.ttf",
+              "reset_look": "Przywraca wszystkie ustawienia tej sekcji do pierwotnego projektu."
+            }
+          }
         }
       },
       "pair": {
@@ -86,7 +112,8 @@
       "missing_background": "Plik z czystym tłem nie istnieje",
       "same_path": "Wygenerowany obraz nie może nadpisać tła",
       "pairing_failed": "Telewizor nie otworzył połączenia. Sprawdź adres IP i czy telewizor jest włączony. Jeśli telewizor zapyta, wybierz „Zezwól”.",
-      "missing_host": "Wpisz adres IP telewizora"
+      "missing_host": "Wpisz adres IP telewizora",
+      "missing_font": "Plik czcionki nie istnieje"
     }
   },
   "selector": {
@@ -98,6 +125,35 @@
         "30": "Co 30 minut",
         "60": "Co godzinę",
         "manual": "Ręcznie (tylko własną automatyzacją)"
+      }
+    },
+    "size": {
+      "options": {
+        "small": "Mniejsze",
+        "normal": "Normalne",
+        "large": "Większe"
+      }
+    },
+    "tone": {
+      "options": {
+        "normal": "Jak zaprojektowano",
+        "darker": "Ciemniejszy",
+        "lighter": "Jaśniejszy",
+        "light": "Jasny tekst (dla ciemnych obrazów)"
+      }
+    },
+    "glow": {
+      "options": {
+        "none": "Brak",
+        "soft": "Łagodna (zalecana)",
+        "strong": "Mocna"
+      }
+    },
+    "forecast_icons": {
+      "options": {
+        "brush": "Pociągnięcia pędzla",
+        "brush_dark": "Ciemniejsze pociągnięcia pędzla",
+        "outline": "Kontur"
       }
     }
   }
