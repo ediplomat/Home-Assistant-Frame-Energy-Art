@@ -23,7 +23,7 @@ BUILTIN_BACKGROUND = Path(__file__).parent / "backgrounds" / "tuscan_background.
 GLOW = (246, 236, 212)
 GLOW_STRENGTH = 0.3
 PRIMARY_DEPTH = 0.58  # numbers: a little lighter than half the painting behind them
-SECONDARY_DEPTH = 0.70  # labels and monograms: closer to the painting
+SECONDARY_DEPTH = 0.66  # labels and monograms: closer to the painting
 UNIT_SCALE = 0.62  # "%" and "kW" next to a number
 QUIET = "#6f6c5c"  # softer than INK, for the optional update time
 LABEL = "#857a62"  # lighter tone for labels and monograms, so the numbers lead
@@ -360,7 +360,7 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
             value_with_unit(x,RY(207),f"{value:.2f}"," kW",VALUE_SIZE*nsz)
         else:
             value_with_unit(x,RY(207),f"{value:.0f}","%",VALUE_SIZE*nsz)
-        text(x,RY(262),label,24,fill=LABEL,max_width=column_width(x))
+        text(x,RY(258),label,21,fill=LABEL,max_width=column_width(x))  # narrower than before, so the number leads
     charge=numeric(snapshot,"battery_charge",True)
     discharge=numeric(snapshot,"battery_discharge",True)
     if charge is None or discharge is None:
@@ -371,10 +371,10 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         detail=f"Discharging · {power_text(discharge)}"
     else:
         detail="Idle"
-    text(bx,RY(300),detail,22,fill=LABEL,max_width=245)
+    text(bx,RY(291),detail,19,fill=LABEL,max_width=245)
     for x,(key,_,_) in zip(xs[3:],enabled):
         p=numeric(snapshot,f"{key}_power",True)
-        text(x,RY(304),"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),21,fill=LABEL,max_width=column_width(x))
+        text(x,RY(291),"—" if p is None else (f"Charging · {power_text(p)}" if p>0.05 else "Not charging"),19,fill=LABEL,max_width=column_width(x))
     weather=snapshot.get("weather") or {}
     attrs=weather.get("attributes",{})
     condition=weather.get("state","")

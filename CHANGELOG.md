@@ -32,7 +32,10 @@ on 11 and 12 October 2026.
 
 - The house, battery and sun icons and the car letters are smaller, and the
   battery is less tall, so they no longer look stretched.
-- The numbers (kW, %, temperature) are smaller and a little lighter.
+- The numbers (kW, %, temperature) are smaller and a little lighter. The
+  labels under them are smaller too, so the number leads and the row does
+  not look stretched. If you liked the old size, choose **Larger** for the
+  icons and the numbers in Fit to your picture.
 - The date has a quieter tone, between the numbers and the labels, so it no
   longer looks like a different font.
 - The painting's brush strokes show lightly inside the letters, as if the
