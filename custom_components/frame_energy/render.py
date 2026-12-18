@@ -255,7 +255,7 @@ STYLE_DEFAULTS = {
 }
 SIZES = {"small": 0.85, "normal": 1.0, "large": 1.18}
 ICON_SCALE = 0.85  # house, battery and sun were too tall next to the numbers
-VALUE_SIZE = 40    # kW and %
+VALUE_SIZE = 43    # kW and %
 TEMP_SIZE = 54     # current temperature
 # Size of each block around its anchor, so a moved block always stays inside the picture.
 ROW_EXTENT = (75, 320)          # top and bottom of the row, at the default place
@@ -334,7 +334,7 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
     sx,hx,bx=xs[:3]
     # Simple icons are drawn by code so their meaning never changes with data.
     k=isz
-    cy=RY(114)  # middle of the icons
+    cy=RY(126)  # middle of the icons, close above the numbers
     def P(x,y):  # a point of an icon drawn around (x, cy), scaled
         return (x[0]+x[1]*k, cy+y*k)
     lw=max(2,round(4*k))
@@ -351,7 +351,7 @@ def render(background, output, snapshot, forecast, now, labels=None, cars=None, 
         d.rectangle((bx-12*k,top,bx+12*k,cy+22*k),fill=GREEN)
     # Monograms instead of brand logos: recognisable, but the picture stays a painting.
     for x,(key,prefix,size) in zip(xs[3:],enabled):
-        text(x,RY(114),labels[f"{prefix}_letter"][:2],58*isz,fill=LABEL)
+        text(x,RY(126),labels[f"{prefix}_letter"][:2],58*isz,fill=LABEL)
     for index,(x,label,key) in enumerate(columns):
         value=numeric(snapshot,key,power=key in ("solar","home"))
         if value is None:
