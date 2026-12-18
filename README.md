@@ -14,6 +14,14 @@ MEng Autonomous Robotics student at NMITE, Hereford.
 
 Why I made it and what I learned: [The story behind the project](docs/STORY.md).
 
+Free and open source. If you like it, you can support it:
+
+<p>
+<a href="https://ko-fi.com/ediplomat"><img src="docs/support-kofi.png" alt="Buy me a coffee on Ko-fi" width="250"></a>
+<a href="https://edfenergy.com/quote/refer-a-friend/grey-lemur-5634"><img src="docs/support-edf.png" alt="Join EDF Energy with my referral link" width="250"></a>
+<a href="https://vpp.axle.energy/?ref=R-PVTXLTNF"><img src="docs/support-axle.png" alt="Join Axle Energy with my referral link" width="250"></a>
+</p>
+
 ## The idea
 
 - The painting is the main thing. Everything sits in the sky, in the colours
@@ -278,20 +286,24 @@ there is no promise of support or of compatibility with other TV models.
 
 ## Support the project
 
-Frame Energy Art is free and open source. If it is useful for you, you can
-[buy me a coffee on Ko-fi](https://ko-fi.com/ediplomat). It helps me test it
-on more TVs. Thank you!
+Frame Energy Art is free and open source. If it is useful for you, here are
+three ways to say thanks:
 
-The picture on my own wall runs on these two services. If you want to try
-them, these are my personal referral links: we both get a bonus, and you pay
-nothing extra.
+<p>
+<a href="https://ko-fi.com/ediplomat"><img src="docs/support-kofi.png" alt="Buy me a coffee on Ko-fi" width="250"></a>
+<a href="https://edfenergy.com/quote/refer-a-friend/grey-lemur-5634"><img src="docs/support-edf.png" alt="Join EDF Energy with my referral link" width="250"></a>
+<a href="https://vpp.axle.energy/?ref=R-PVTXLTNF"><img src="docs/support-axle.png" alt="Join Axle Energy with my referral link" width="250"></a>
+</p>
 
-- **Axle Energy** (pays you for letting your home battery help the grid):
-  [my referral link](https://vpp.axle.energy/?ref=R-PVTXLTNF), £25 for you
-  and £25 for me when your first battery is connected.
+- **Ko-fi:** [buy me a coffee](https://ko-fi.com/ediplomat). It helps me test it on more TVs.
 - **EDF Energy** (the cheap night tariff the charging is built around):
-  [my referral link](https://edfenergy.com/quote/refer-a-friend/grey-lemur-5634).
-  The bonus for both of us depends on EDF's current offer.
+  [my referral link](https://edfenergy.com/quote/refer-a-friend/grey-lemur-5634). With EDF's current offer you get £75 and I get
+  £100 (for referrals until 5 January 2027).
+- **Axle Energy** (pays you for letting your home battery help the grid):
+  [my referral link](https://vpp.axle.energy/?ref=R-PVTXLTNF). £25 for you and £25 for me when your first
+  battery is connected.
+
+These are my personal referral links: you pay nothing extra. Thank you!
 
 ## Licence and assets
 

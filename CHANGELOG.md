@@ -37,6 +37,8 @@ on 11 and 12 October 2026.
   longer looks like a different font.
 - The painting's brush strokes show lightly inside the letters, as if the
   text were painted on the same canvas.
+- README: support buttons for Ko-fi, EDF Energy and Axle Energy at the top
+  and in "Support the project".
 - HACS installs from the repository, not from the release zip. Nothing
   changes for you; the zip is still attached to every release for manual
   installs.
